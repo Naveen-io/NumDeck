@@ -470,11 +470,17 @@ fn default_peek_ms() -> u64 {
     2200
 }
 
+fn default_hud_orientation() -> String {
+    "portrait".to_string()
+}
+
 /// Settings for NumDeck Smart HUD Floating Overlay
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HudSettings {
     #[serde(default)]
     pub mode: HudMode,
+    #[serde(default = "default_hud_orientation")]
+    pub orientation: String,
     #[serde(default = "default_hud_dock")]
     pub dock_position: String,
     #[serde(default)]
@@ -497,6 +503,7 @@ impl Default for HudSettings {
     fn default() -> Self {
         Self {
             mode: HudMode::Peek,
+            orientation: "portrait".to_string(),
             dock_position: "bottom_right".to_string(),
             custom_x: None,
             custom_y: None,
@@ -515,6 +522,10 @@ fn default_link_port() -> u16 {
 
 fn default_link_pin() -> String {
     generate_random_pin()
+}
+
+fn default_link_orientation() -> String {
+    "auto".to_string()
 }
 
 pub fn generate_random_pin() -> String {
@@ -540,6 +551,8 @@ pub struct LinkSettings {
     pub pin: String,
     #[serde(default = "default_true")]
     pub allow_touch_trigger: bool,
+    #[serde(default = "default_link_orientation")]
+    pub orientation: String,
 }
 
 impl Default for LinkSettings {
@@ -550,6 +563,7 @@ impl Default for LinkSettings {
             require_pin: true,
             pin: generate_random_pin(),
             allow_touch_trigger: true,
+            orientation: "auto".to_string(),
         }
     }
 }
@@ -1033,8 +1047,10 @@ mod tests {
         let parsed: AppSettings = serde_json::from_str(legacy_json).unwrap();
         assert_eq!(parsed.active_profile_id, "gaming");
         assert_eq!(parsed.hud.mode, HudMode::Peek);
+        assert_eq!(parsed.hud.orientation, "portrait");
         assert!(parsed.hud.show_volume_osd);
         assert!(!parsed.link.enabled);
         assert_eq!(parsed.link.port, 3789);
+        assert_eq!(parsed.link.orientation, "auto");
     }
 }

@@ -35,6 +35,7 @@ pub struct LinkStatePayload {
     pub active_layer: u8,
     pub deck_mode: bool,
     pub allow_touch_trigger: bool,
+    pub link_orientation: String,
     pub keys: HashMap<String, LinkKeyPayload>,
 }
 
@@ -243,6 +244,7 @@ impl LinkServer {
             active_layer,
             deck_mode,
             allow_touch_trigger: link_cfg.allow_touch_trigger,
+            link_orientation: link_cfg.orientation,
             keys: keys_map,
         };
 

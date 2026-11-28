@@ -7,8 +7,18 @@ use std::thread;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Position, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-const HUD_BASE_WIDTH: f64 = 330.0;
-const HUD_BASE_HEIGHT: f64 = 450.0;
+const HUD_PORTRAIT_WIDTH: f64 = 330.0;
+const HUD_PORTRAIT_HEIGHT: f64 = 450.0;
+const HUD_LANDSCAPE_WIDTH: f64 = 580.0;
+const HUD_LANDSCAPE_HEIGHT: f64 = 260.0;
+
+fn hud_base_dimensions(orientation: &str) -> (f64, f64) {
+    if orientation.eq_ignore_ascii_case("landscape") {
+        (HUD_LANDSCAPE_WIDTH, HUD_LANDSCAPE_HEIGHT)
+    } else {
+        (HUD_PORTRAIT_WIDTH, HUD_PORTRAIT_HEIGHT)
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct HudVisibilityEvent {
@@ -216,8 +226,9 @@ fn ensure_hud_window(app: &AppHandle, settings: &HudSettings) -> Option<WebviewW
     }
 
     let scale = settings.scale.clamp(0.75, 1.35) as f64;
-    let width = HUD_BASE_WIDTH * scale;
-    let height = HUD_BASE_HEIGHT * scale;
+    let (base_w, base_h) = hud_base_dimensions(&settings.orientation);
+    let width = base_w * scale;
+    let height = base_h * scale;
 
     let mut builder = WebviewWindowBuilder::new(
         app,
@@ -255,8 +266,9 @@ fn ensure_hud_window(app: &AppHandle, settings: &HudSettings) -> Option<WebviewW
 
 pub fn apply_hud_geometry(win: &WebviewWindow, settings: &HudSettings) {
     let scale = settings.scale.clamp(0.75, 1.35) as f64;
-    let logical_w = HUD_BASE_WIDTH * scale;
-    let logical_h = HUD_BASE_HEIGHT * scale;
+    let (base_w, base_h) = hud_base_dimensions(&settings.orientation);
+    let logical_w = base_w * scale;
+    let logical_h = base_h * scale;
 
     let _ = win.set_size(tauri::Size::Logical(tauri::LogicalSize::new(
         logical_w, logical_h,
@@ -280,12 +292,20 @@ pub fn apply_hud_geometry(win: &WebviewWindow, settings: &HudSettings) {
 
         let (x, y) = match settings.dock_position.as_str() {
             "top_left" => (mon_pos.x + margin, mon_pos.y + margin),
+            "top_center" => (
+                mon_pos.x + (mon_size.width as i32 - win_w) / 2,
+                mon_pos.y + margin,
+            ),
             "top_right" => (
                 mon_pos.x + mon_size.width as i32 - win_w - margin,
                 mon_pos.y + margin,
             ),
             "bottom_left" => (
                 mon_pos.x + margin,
+                mon_pos.y + mon_size.height as i32 - win_h - taskbar_pad,
+            ),
+            "bottom_center" => (
+                mon_pos.x + (mon_size.width as i32 - win_w) / 2,
                 mon_pos.y + mon_size.height as i32 - win_h - taskbar_pad,
             ),
             _ => (

@@ -6,6 +6,7 @@ import {
   AppData,
   AudioOsdEvent,
   HudSettings,
+  LANDSCAPE_NUMPAD_KEYS_LAYOUT,
   NUMPAD_KEYS_LAYOUT,
   Profile,
 } from '../types';
@@ -19,6 +20,7 @@ interface HudVisibilityPayload {
 
 const DEFAULT_HUD: HudSettings = {
   mode: 'Peek',
+  orientation: 'portrait',
   dock_position: 'bottom_right',
   opacity: 0.92,
   scale: 1.0,
@@ -152,13 +154,15 @@ export const SmartHudWindow: React.FC = () => {
       : currentProfile?.keys || {};
 
   const isTopDocked = hudSettings.dock_position.startsWith('top');
+  const isLandscape = hudSettings.orientation === 'landscape';
+  const activeLayout = isLandscape ? LANDSCAPE_NUMPAD_KEYS_LAYOUT : NUMPAD_KEYS_LAYOUT;
   const containerOpacity = visible ? Math.max(0.35, Math.min(1.0, hudSettings.opacity)) : 0;
 
   return (
     <div
       className={`w-screen h-screen bg-transparent flex flex-col ${
         isTopDocked ? 'justify-start' : 'justify-end'
-      } p-2.5 transition-all duration-200 ease-out`}
+      } ${isLandscape ? 'p-2' : 'p-2.5'} transition-all duration-200 ease-out`}
       style={{
         opacity: containerOpacity,
         transform: visible ? 'translateY(0) scale(1)' : `translateY(${isTopDocked ? '-8px' : '8px'}) scale(0.97)`,
@@ -166,8 +170,12 @@ export const SmartHudWindow: React.FC = () => {
     >
       {/* Sleek Volume Mixer OSD Popup Bar */}
       {audioOsd && (
-        <div className="mb-2 px-3.5 py-2.5 rounded-xl bg-[#0D1017]/95 backdrop-blur-xl border border-[#3B82F6]/45 shadow-2xl">
-          <div className="flex items-center justify-between mb-1.5 gap-2">
+        <div
+          className={`${
+            isLandscape ? 'mb-1.5 px-3 py-1.5' : 'mb-2 px-3.5 py-2.5'
+          } rounded-xl bg-[#0D1017]/95 backdrop-blur-xl border border-[#3B82F6]/45 shadow-2xl`}
+        >
+          <div className={`flex items-center justify-between ${isLandscape ? 'mb-1' : 'mb-1.5'} gap-2`}>
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-5 h-5 rounded-md bg-[#162033] flex items-center justify-center shrink-0">
                 <IconRenderer
@@ -210,10 +218,12 @@ export const SmartHudWindow: React.FC = () => {
         </div>
       )}
 
-      {/* Compact 17-Key Physical Numpad Overlay */}
+      {/* Compact 17-Key Physical Numpad Overlay (Portrait 4x5 or Landscape 6x3 Bar) */}
       {!volumeOnly && (
         <div
-          className={`w-full rounded-2xl bg-[#0B0E14]/92 backdrop-blur-xl border shadow-2xl p-2.5 ${
+          className={`w-full rounded-2xl bg-[#0B0E14]/92 backdrop-blur-xl border shadow-2xl ${
+            isLandscape ? 'p-2' : 'p-2.5'
+          } ${
             activeLayer === 1
               ? 'border-[#8B5CF6]/45'
               : isDeckMode
@@ -224,7 +234,9 @@ export const SmartHudWindow: React.FC = () => {
           {/* Compact Header / Optional Drag Strip */}
           <div
             onMouseDown={handleStartDrag}
-            className={`flex items-center justify-between pb-2 mb-2 border-b border-white/8 px-1 ${
+            className={`flex items-center justify-between ${
+              isLandscape ? 'pb-1.5 mb-1.5' : 'pb-2 mb-2'
+            } border-b border-white/8 px-1 ${
               hudSettings.mode === 'Pinned' && !hudSettings.click_through
                 ? 'cursor-grab active:cursor-grabbing'
                 : ''
@@ -271,28 +283,46 @@ export const SmartHudWindow: React.FC = () => {
             </div>
           </div>
 
-          {/* 4x5 Proportional Grid */}
+          {/* Adaptive Grid: 4x5 Portrait OR 6x3 Widescreen Landscape Bar */}
           <div
             className="grid gap-1.5"
-            style={{
-              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-              gridTemplateRows: 'repeat(5, minmax(52px, 1fr))',
-            }}
+            style={
+              isLandscape
+                ? {
+                    gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
+                    gridTemplateRows: 'repeat(3, minmax(46px, 1fr))',
+                  }
+                : {
+                    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                    gridTemplateRows: 'repeat(5, minmax(52px, 1fr))',
+                  }
+            }
           >
-            {NUMPAD_KEYS_LAYOUT.map((keyDef) => {
+            {activeLayout.map((keyDef) => {
               const assign = assignments[keyDef.id];
               const hasAction = !!assign && !!assign.action;
               const isTriggered = triggeredKeyId === keyDef.id;
-              const style: React.CSSProperties = {
-                gridRow: keyDef.rowSpan ? `span ${keyDef.rowSpan}` : undefined,
-                gridColumn: keyDef.colSpan ? `span ${keyDef.colSpan}` : undefined,
-              };
+              const style: React.CSSProperties = isLandscape
+                ? {
+                    gridRow: keyDef.rowSpan
+                      ? `${keyDef.row} / span ${keyDef.rowSpan}`
+                      : keyDef.row,
+                    gridColumn: keyDef.colSpan
+                      ? `${keyDef.col} / span ${keyDef.colSpan}`
+                      : keyDef.col,
+                  }
+                : {
+                    gridRow: keyDef.rowSpan ? `span ${keyDef.rowSpan}` : undefined,
+                    gridColumn: keyDef.colSpan ? `span ${keyDef.colSpan}` : undefined,
+                  };
 
               return (
                 <div
                   key={keyDef.id}
                   style={style}
-                  className={`flex flex-col items-center justify-between p-1.5 rounded-lg border transition-all duration-100 overflow-hidden ${
+                  className={`flex flex-col items-center justify-between ${
+                    isLandscape ? 'p-1' : 'p-1.5'
+                  } rounded-lg border transition-all duration-100 overflow-hidden ${
                     isTriggered
                       ? 'bg-[#2563EB] border-[#93C5FD] text-white scale-95 shadow-[0_0_16px_rgba(59,130,246,0.8)]'
                       : hasAction
@@ -320,7 +350,7 @@ export const SmartHudWindow: React.FC = () => {
                     {hasAction ? (
                       <IconRenderer
                         name={assign.icon}
-                        size={keyDef.rowSpan ? 19 : 16}
+                        size={keyDef.rowSpan ? 19 : isLandscape ? 15 : 16}
                         color={isTriggered ? '#FFFFFF' : assign.color}
                       />
                     ) : (

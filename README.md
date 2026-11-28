@@ -31,8 +31,9 @@
 
 1. **NumDeck Smart HUD (Floating Desktop Overlay)**:
    - Always-on-top, semi-transparent, non-focus-stealing (`WS_EX_NOACTIVATE`) overlay mirroring the exact 17-key physical layout.
+   - **Portrait (`4×5`) & Landscape (`6×3` Wide Bar)**: Switch between vertical numpad mode and a sleek horizontal deck bar, dockable to corners or `Top Center` / `Bottom Center`.
    - **Peek Mode**: Pops up automatically when toggling Deck Mode, switching profiles/layers, pressing keys, or adjusting audio, then fades out smoothly.
-   - **Pinned Mode**: Stays visible at any screen corner or custom dragged coordinates, with optional mouse click-through.
+   - **Pinned Mode**: Stays visible at any docked edge or custom dragged coordinates, with optional mouse click-through.
 
 2. **Virtual GoXLR (Per-App Audio Mixer)**:
    - Native Windows Core Audio COM (`IAudioSessionManager2`, `ISimpleAudioVolume`, `IAudioEndpointVolume`) & Linux `pactl` per-application volume control.
@@ -42,7 +43,7 @@
 
 3. **NumDeck Link (Phone / Tablet Second Screen)**:
    - Built-in local LAN HTTP + RFC 6455 WebSocket server with instant QR code pairing and optional 4-digit PIN lock.
-   - Place any smartphone or tablet next to your physical numpad to display crisp live icons, labels, active layer, and animated key feedback in real time.
+   - Place any smartphone or tablet next to your physical numpad in **Portrait (`4×5`)** or **Landscape (`6×3` Wide Bar)**—with **Auto-Rotate** detection and a tap-to-cycle layout pill—to display crisp live icons, labels, active layer, and animated key feedback in real time.
 
 ### Core Foundations (2.0+)
 - **Global Deck Mode Hotkey (`Ctrl + Shift + D`)**: Interactive shortcut recorder and conflict guard.
@@ -57,9 +58,9 @@
 
 | File | Type | SHA-256 Checksum |
 | :--- | :--- | :--- |
-| **`NumDeck-Windows-Setup.exe`** (`NumDeck_3.0.0_x64-setup.exe`) | NSIS Installer | `BB3121C558A0DFB826ED721E50076C35A1C4424A773342AF9C23F5A05EE4AECC` |
-| **`NumDeck-Windows-Installer.msi`** (`NumDeck_3.0.0_x64_en-US.msi`) | MSI Package | `B2B80A15FC26A0E826BF86D7909BBE9B410ED7A1353F3CB125360105686F6780` |
-| **`NumDeck-Windows-Portable.exe`** (`numdeck.exe`) | Standalone Portable | `D0CABCCCA4A9CC39C6385877EBD17181568CA3D592229C48FB7EA63CC7232BFB` |
+| **`NumDeck-Windows-Setup.exe`** (`NumDeck_3.0.0_x64-setup.exe`) | NSIS Installer | `BC20781EFFAB5A77D5B273C0478A2BDE4E1D4D128AC926514A5E4539E1641C44` |
+| **`NumDeck-Windows-Installer.msi`** (`NumDeck_3.0.0_x64_en-US.msi`) | MSI Package | `FB3A560155C6E89002FAC6C1E3BAA03FFB46129D2C81FCC053D876B618ED3A18` |
+| **`NumDeck-Windows-Portable.exe`** (`numdeck.exe`) | Standalone Portable | `962210A18A994012D43D3E65AB1349177F77E099E1F375BB25CAE1623DC66146` |
 
 ---
 

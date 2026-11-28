@@ -16,6 +16,9 @@ import {
   Shield,
   MousePointerClick,
   Volume2,
+  RectangleHorizontal,
+  RectangleVertical,
+  RotateCw,
 } from 'lucide-react';
 
 interface HudAndLinkViewProps {
@@ -183,22 +186,61 @@ export const HudAndLinkView: React.FC<HudAndLinkViewProps> = ({
               </div>
             </div>
 
-            {/* Dock Corner Selector */}
+            {/* Overlay Orientation Selector (Portrait vs Landscape) */}
+            <div className="space-y-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] block">
+                HUD Layout Orientation
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => updateHud('orientation', 'portrait')}
+                  className={`p-2.5 rounded-xl border flex items-center gap-2.5 text-left transition-all cursor-pointer ${
+                    (hudSettings.orientation || 'portrait') === 'portrait'
+                      ? 'bg-[#182338] border-[#3B82F6] text-white'
+                      : 'bg-[#0C0F17] border-[#1E2535] text-[#94A3B8] hover:border-[#2B3A54]'
+                  }`}
+                >
+                  <RectangleVertical size={15} className="shrink-0 text-[#3B82F6]" />
+                  <div>
+                    <span className="text-xs font-bold block">Portrait (4×5)</span>
+                    <span className="text-[10px] text-[#64748B] block">Classic numpad column</span>
+                  </div>
+                </button>
+                <button
+                  onClick={() => updateHud('orientation', 'landscape')}
+                  className={`p-2.5 rounded-xl border flex items-center gap-2.5 text-left transition-all cursor-pointer ${
+                    hudSettings.orientation === 'landscape'
+                      ? 'bg-[#182338] border-[#3B82F6] text-white'
+                      : 'bg-[#0C0F17] border-[#1E2535] text-[#94A3B8] hover:border-[#2B3A54]'
+                  }`}
+                >
+                  <RectangleHorizontal size={15} className="shrink-0 text-[#3B82F6]" />
+                  <div>
+                    <span className="text-xs font-bold block">Landscape (6×3 Bar)</span>
+                    <span className="text-[10px] text-[#64748B] block">Widescreen deck bar</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* Dock Corner & Edge Selector */}
             <div className="space-y-2">
               <label className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] block">
                 Screen Dock Position
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {[
                   { id: 'top_left', label: 'Top Left' },
+                  { id: 'top_center', label: 'Top Center' },
                   { id: 'top_right', label: 'Top Right' },
                   { id: 'bottom_left', label: 'Bottom Left' },
+                  { id: 'bottom_center', label: 'Bottom Center' },
                   { id: 'bottom_right', label: 'Bottom Right' },
                 ].map((corner) => (
                   <button
                     key={corner.id}
                     onClick={() => updateHud('dock_position', corner.id)}
-                    className={`py-2 px-2.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                    className={`py-2 px-2 rounded-lg border text-xs font-semibold cursor-pointer ${
                       hudSettings.dock_position === corner.id
                         ? 'bg-[#3B82F6]/20 border-[#3B82F6] text-[#60A5FA]'
                         : 'bg-[#0C0F17] border-[#1E2535] text-[#94A3B8] hover:border-[#2B3A54]'
@@ -440,6 +482,29 @@ export const HudAndLinkView: React.FC<HudAndLinkViewProps> = ({
                   onChange={(e) => updateLink('require_pin', e.target.checked)}
                   className="w-4 h-4 accent-[#10B981] cursor-pointer"
                 />
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <RotateCw size={14} className="text-[#8B5CF6]" />
+                  <div>
+                    <span className="text-xs font-bold text-[#F1F5F9] block">Mobile HUD Orientation</span>
+                    <span className="text-[11px] text-[#64748B] block">
+                      Auto-switches to wide 6×3 Landscape grid on rotated phones (or force below)
+                    </span>
+                  </div>
+                </div>
+                <select
+                  value={linkSettings.orientation || 'auto'}
+                  onChange={(e) =>
+                    updateLink('orientation', e.target.value as 'auto' | 'landscape' | 'portrait')
+                  }
+                  className="bg-[#131722] border border-[#2B3A54] rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#F1F5F9] cursor-pointer focus:outline-none shrink-0"
+                >
+                  <option value="auto">Auto-Rotate</option>
+                  <option value="landscape">Landscape (6×3)</option>
+                  <option value="portrait">Portrait (4×5)</option>
+                </select>
               </div>
 
               <div className="p-3.5 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex items-center justify-between">

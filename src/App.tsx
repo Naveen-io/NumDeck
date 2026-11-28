@@ -32,6 +32,7 @@ import { OnboardingModal } from './components/OnboardingModal';
 
 const DEFAULT_HUD_SETTINGS: HudSettings = {
   mode: 'Peek',
+  orientation: 'portrait',
   dock_position: 'bottom_right',
   opacity: 0.92,
   scale: 1.0,
@@ -46,6 +47,7 @@ const DEFAULT_LINK_SETTINGS: LinkSettings = {
   require_pin: true,
   pin: '4829',
   allow_touch_trigger: true,
+  orientation: 'auto',
 };
 
 const MOCK_DATA: AppData = {

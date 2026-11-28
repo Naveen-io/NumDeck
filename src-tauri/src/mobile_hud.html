@@ -32,24 +32,24 @@
     .app {
       width: 100%; height: 100%;
       display: flex; flex-direction: column;
-      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-      gap: 10px;
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      gap: 8px;
     }
     .topbar {
       display: flex; align-items: center; justify-content: space-between;
       background: #0B0D12; border: 1px solid var(--border);
-      border-radius: 12px; padding: 8px 12px; shrink: 0;
-      gap: 8px;
+      border-radius: 12px; padding: 7px 10px; flex-shrink: 0;
+      gap: 6px;
     }
-    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
     .dot { width: 8px; height: 8px; border-radius: 99px; background: var(--muted); flex-shrink: 0; transition: all 0.2s; }
     .dot.active { background: var(--blue); box-shadow: 0 0 10px var(--blue); }
     .dot.layer-b { background: var(--purple); box-shadow: 0 0 10px var(--purple); }
     .profile-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .status-group { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .status-group { display: flex; align-items: center; gap: 5px; flex-shrink: 0; flex-wrap: wrap; }
     .pill {
       font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
-      padding: 4px 8px; border-radius: 7px; border: 1px solid var(--border);
+      padding: 4px 7px; border-radius: 7px; border: 1px solid var(--border);
       background: var(--tile); color: #94A3B8; cursor: pointer;
     }
     .pill.blue { background: rgba(59,130,246,0.18); border-color: rgba(59,130,246,0.45); color: #60A5FA; }
@@ -58,24 +58,64 @@
     .pill.red { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.4); color: #F87171; }
 
     .deck-wrap {
-      flex: 1; min-height: 0;
+      flex: 1; min-height: 0; min-width: 0;
       background: var(--chassis); border: 1px solid var(--border);
-      border-radius: 16px; padding: 10px;
+      border-radius: 16px; padding: 8px;
       display: flex; flex-direction: column;
       position: relative;
     }
     .deck-wrap.layer-b { border-color: rgba(139,92,246,0.35); }
     .grid {
-      flex: 1; min-height: 0;
+      flex: 1; min-height: 0; min-width: 0;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       grid-template-rows: repeat(5, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    /* Landscape Mode Layout: Vertical Control Rail + 6x3 Widescreen Deck */
+    .app.landscape {
+      flex-direction: row;
       gap: 8px;
     }
+    .app.landscape .topbar {
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: space-between;
+      width: clamp(94px, 15vw, 128px);
+      padding: 10px 8px;
+    }
+    .app.landscape .brand {
+      justify-content: center;
+      flex-direction: column;
+      text-align: center;
+      gap: 5px;
+    }
+    .app.landscape .profile-name {
+      font-size: 11px;
+      white-space: normal;
+      line-height: 1.2;
+    }
+    .app.landscape .status-group {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+    }
+    .app.landscape .pill {
+      text-align: center;
+      padding: 6px 6px;
+      font-size: 10px;
+    }
+    .app.landscape .grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+
     .key {
       position: relative;
       display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-      padding: 8px 6px; border-radius: 12px;
+      padding: 6px 5px; border-radius: 12px;
       background: var(--tile); border: 1px solid #222B3B;
       color: #E2E8F0; cursor: pointer; overflow: hidden;
       transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.15s ease;
@@ -94,28 +134,27 @@
     .key-top {
       width: 100%; display: flex; align-items: center; justify-content: space-between;
       font-size: 9px; font-weight: 700; font-family: ui-monospace, monospace; color: #64748B;
+      line-height: 1;
     }
     .key.triggered .key-top { color: rgba(255,255,255,0.85); }
     .accent-dot { width: 6px; height: 6px; border-radius: 99px; }
     .key-icon {
       flex: 1; display: flex; align-items: center; justify-content: center;
-      min-height: 0; padding: 2px;
+      min-height: 0; padding: 1px;
     }
-    .key-icon img { width: 28px; height: 28px; object-fit: contain; border-radius: 4px; }
-    .key-icon svg { width: 26px; height: 26px; }
+    .key-icon img { width: min(28px, 6vh); height: min(28px, 6vh); object-fit: contain; border-radius: 4px; }
+    .key-icon svg { width: min(26px, 6vh); height: min(26px, 6vh); }
     .key-label {
-      width: 100%; text-align: center; font-size: 10px; font-weight: 600;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      width: 100%; text-align: center; font-size: clamp(9px, 1.9vh, 11px); font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;
     }
-    @media (min-width: 650px) and (orientation: landscape) {
-      .grid { gap: 10px; }
-      .key-icon svg, .key-icon img { width: 30px; height: 30px; }
-      .key-label { font-size: 11px; }
-    }
+    .app.landscape .key-icon img { width: min(30px, 8vh); height: min(30px, 8vh); }
+    .app.landscape .key-icon svg { width: min(28px, 8vh); height: min(28px, 8vh); }
+    .app.landscape .key-label { font-size: clamp(9px, 2.7vh, 12px); }
 
     /* Audio OSD Floating Bar */
     .audio-osd {
-      position: fixed; left: 50%; top: 64px; transform: translateX(-50%) translateY(-12px);
+      position: fixed; left: 50%; top: 18px; transform: translateX(-50%) translateY(-12px);
       width: min(340px, calc(100vw - 32px));
       background: rgba(13,16,23,0.95); backdrop-filter: blur(12px);
       border: 1px solid rgba(59,130,246,0.45); border-radius: 14px;
@@ -154,7 +193,7 @@
   </style>
 </head>
 <body>
-  <div class="app">
+  <div id="appRoot" class="app">
     <header class="topbar">
       <div class="brand">
         <span id="modeDot" class="dot"></span>
@@ -163,6 +202,7 @@
       <div class="status-group">
         <button id="layerBtn" class="pill blue" onclick="sendLayerToggle()">Layer A</button>
         <button id="modeBtn" class="pill" onclick="sendDeckToggle()">Normal</button>
+        <button id="orientBtn" class="pill" onclick="cycleOrientation()" title="Switch Auto / Landscape / Portrait">Layout: Auto</button>
         <span id="connBadge" class="pill red">Offline</span>
         <button class="pill" onclick="toggleFullscreen()" title="Fullscreen">⛶</button>
       </div>
@@ -196,24 +236,46 @@
   </div>
 
   <script>
-    const LAYOUT = [
-      { id: 'numpad_numlock', def: 'Num', cls: '' },
-      { id: 'numpad_divide', def: '/', cls: '' },
-      { id: 'numpad_multiply', def: '*', cls: '' },
-      { id: 'numpad_subtract', def: '-', cls: '' },
-      { id: 'numpad_7', def: '7', cls: '' },
-      { id: 'numpad_8', def: '8', cls: '' },
-      { id: 'numpad_9', def: '9', cls: '' },
-      { id: 'numpad_add', def: '+', cls: 'tall' },
-      { id: 'numpad_4', def: '4', cls: '' },
-      { id: 'numpad_5', def: '5', cls: '' },
-      { id: 'numpad_6', def: '6', cls: '' },
-      { id: 'numpad_1', def: '1', cls: '' },
-      { id: 'numpad_2', def: '2', cls: '' },
-      { id: 'numpad_3', def: '3', cls: '' },
-      { id: 'numpad_enter', def: 'Enter', cls: 'tall' },
-      { id: 'numpad_0', def: '0', cls: 'wide' },
-      { id: 'numpad_decimal', def: '.', cls: '' }
+    const PORTRAIT_LAYOUT = [
+      { id: 'numpad_numlock', def: 'Num', row: 1, col: 1 },
+      { id: 'numpad_divide', def: '/', row: 1, col: 2 },
+      { id: 'numpad_multiply', def: '*', row: 1, col: 3 },
+      { id: 'numpad_subtract', def: '-', row: 1, col: 4 },
+      { id: 'numpad_7', def: '7', row: 2, col: 1 },
+      { id: 'numpad_8', def: '8', row: 2, col: 2 },
+      { id: 'numpad_9', def: '9', row: 2, col: 3 },
+      { id: 'numpad_add', def: '+', row: 2, col: 4, rowSpan: 2 },
+      { id: 'numpad_4', def: '4', row: 3, col: 1 },
+      { id: 'numpad_5', def: '5', row: 3, col: 2 },
+      { id: 'numpad_6', def: '6', row: 3, col: 3 },
+      { id: 'numpad_1', def: '1', row: 4, col: 1 },
+      { id: 'numpad_2', def: '2', row: 4, col: 2 },
+      { id: 'numpad_3', def: '3', row: 4, col: 3 },
+      { id: 'numpad_enter', def: 'Enter', row: 4, col: 4, rowSpan: 2 },
+      { id: 'numpad_0', def: '0', row: 5, col: 1, colSpan: 2 },
+      { id: 'numpad_decimal', def: '.', row: 5, col: 3 }
+    ];
+
+    const LANDSCAPE_LAYOUT = [
+      { id: 'numpad_numlock', def: 'Num', row: 1, col: 1 },
+      { id: 'numpad_7', def: '7', row: 1, col: 2 },
+      { id: 'numpad_8', def: '8', row: 1, col: 3 },
+      { id: 'numpad_9', def: '9', row: 1, col: 4 },
+      { id: 'numpad_divide', def: '/', row: 1, col: 5 },
+      { id: 'numpad_multiply', def: '*', row: 1, col: 6 },
+
+      { id: 'numpad_subtract', def: '-', row: 2, col: 1 },
+      { id: 'numpad_4', def: '4', row: 2, col: 2 },
+      { id: 'numpad_5', def: '5', row: 2, col: 3 },
+      { id: 'numpad_6', def: '6', row: 2, col: 4 },
+      { id: 'numpad_add', def: '+', row: 2, col: 5 },
+      { id: 'numpad_enter', def: 'Enter', row: 2, col: 6, rowSpan: 2 },
+
+      { id: 'numpad_0', def: '0', row: 3, col: 1 },
+      { id: 'numpad_1', def: '1', row: 3, col: 2 },
+      { id: 'numpad_2', def: '2', row: 3, col: 3 },
+      { id: 'numpad_3', def: '3', row: 3, col: 4 },
+      { id: 'numpad_decimal', def: '.', row: 3, col: 5 }
     ];
 
     const BRAND_SVGS = {
@@ -289,14 +351,53 @@
     let currentState = null;
     let osdTimer = null;
     let activePin = new URLSearchParams(window.location.search).get('pin') || '';
+    let localOrientPref = localStorage.getItem('numdeck_link_orient') || null;
+    let activeIsLandscape = false;
     const tileRefs = {};
 
-    function initGrid() {
+    function getEffectiveOrientMode() {
+      if (localOrientPref) return localOrientPref;
+      if (currentState && currentState.link_orientation) return currentState.link_orientation;
+      return 'auto';
+    }
+
+    function detectLandscape() {
+      const mode = getEffectiveOrientMode();
+      if (mode === 'landscape') return true;
+      if (mode === 'portrait') return false;
+      return window.matchMedia('(orientation: landscape)').matches || window.innerWidth > window.innerHeight;
+    }
+
+    function updateOrientButtonLabel() {
+      const btn = document.getElementById('orientBtn');
+      const mode = getEffectiveOrientMode();
+      btn.textContent = mode === 'landscape' ? 'Wide 6×3' : mode === 'portrait' ? 'Tall 4×5' : 'Auto';
+      btn.className = 'pill ' + (mode !== 'auto' ? 'blue' : '');
+    }
+
+    function rebuildGridIfNeeded(force) {
+      const nextLand = detectLandscape();
+      updateOrientButtonLabel();
+      const root = document.getElementById('appRoot');
+      if (nextLand) {
+        root.classList.add('landscape');
+      } else {
+        root.classList.remove('landscape');
+      }
+
+      if (!force && nextLand === activeIsLandscape && Object.keys(tileRefs).length > 0) {
+        return;
+      }
+      activeIsLandscape = nextLand;
+      const layout = nextLand ? LANDSCAPE_LAYOUT : PORTRAIT_LAYOUT;
       const grid = document.getElementById('grid');
       grid.innerHTML = '';
-      LAYOUT.forEach(def => {
+
+      layout.forEach(def => {
         const btn = document.createElement('button');
-        btn.className = 'key empty ' + def.cls;
+        btn.className = 'key empty';
+        btn.style.gridRow = def.rowSpan ? `${def.row} / span ${def.rowSpan}` : String(def.row);
+        btn.style.gridColumn = def.colSpan ? `${def.col} / span ${def.colSpan}` : String(def.col);
         btn.onclick = () => triggerKey(def.id);
         btn.innerHTML = `
           <div class="key-top"><span>${def.def}</span><span class="accent-dot"></span></div>
@@ -306,26 +407,29 @@
         tileRefs[def.id] = btn;
         grid.appendChild(btn);
       });
+
+      if (currentState) {
+        renderKeys(currentState);
+      }
     }
 
-    function applyState(state) {
-      currentState = state;
-      document.getElementById('profileTitle').textContent = state.profile_name || 'NumDeck';
-      const dot = document.getElementById('modeDot');
-      dot.className = 'dot' + (state.deck_mode ? (state.active_layer === 1 ? ' layer-b' : ' active') : '');
+    function cycleOrientation() {
+      const curr = getEffectiveOrientMode();
+      const next = curr === 'auto' ? 'landscape' : curr === 'landscape' ? 'portrait' : 'auto';
+      if (next === 'auto') {
+        localStorage.removeItem('numdeck_link_orient');
+        localOrientPref = null;
+      } else {
+        localStorage.setItem('numdeck_link_orient', next);
+        localOrientPref = next;
+      }
+      rebuildGridIfNeeded(true);
+    }
 
-      const layerBtn = document.getElementById('layerBtn');
-      layerBtn.textContent = state.active_layer === 1 ? 'Layer B' : 'Layer A';
-      layerBtn.className = 'pill ' + (state.active_layer === 1 ? 'purple' : 'blue');
-
-      const modeBtn = document.getElementById('modeBtn');
-      modeBtn.textContent = state.deck_mode ? 'Deck ON' : 'Normal';
-      modeBtn.className = 'pill ' + (state.deck_mode ? 'green' : '');
-
-      document.getElementById('deckWrap').className = 'deck-wrap' + (state.active_layer === 1 ? ' layer-b' : '');
-
+    function renderKeys(state) {
+      const layout = activeIsLandscape ? LANDSCAPE_LAYOUT : PORTRAIT_LAYOUT;
       const map = state.keys || {};
-      LAYOUT.forEach(def => {
+      layout.forEach(def => {
         const el = tileRefs[def.id];
         if (!el) return;
         const item = map[def.id];
@@ -344,6 +448,30 @@
           labelEl.textContent = 'Empty';
         }
       });
+    }
+
+    function applyState(state) {
+      const prevDesktopOrient = currentState ? currentState.link_orientation : null;
+      currentState = state;
+      if (prevDesktopOrient !== state.link_orientation && !localOrientPref) {
+        rebuildGridIfNeeded(false);
+      }
+
+      document.getElementById('profileTitle').textContent = state.profile_name || 'NumDeck';
+      const dot = document.getElementById('modeDot');
+      dot.className = 'dot' + (state.deck_mode ? (state.active_layer === 1 ? ' layer-b' : ' active') : '');
+
+      const layerBtn = document.getElementById('layerBtn');
+      layerBtn.textContent = state.active_layer === 1 ? 'Layer B' : 'Layer A';
+      layerBtn.className = 'pill ' + (state.active_layer === 1 ? 'purple' : 'blue');
+
+      const modeBtn = document.getElementById('modeBtn');
+      modeBtn.textContent = state.deck_mode ? 'Deck ON' : 'Normal';
+      modeBtn.className = 'pill ' + (state.deck_mode ? 'green' : '');
+
+      document.getElementById('deckWrap').className = 'deck-wrap' + (state.active_layer === 1 ? ' layer-b' : '');
+
+      renderKeys(state);
     }
 
     function flashKey(keyId) {
@@ -452,7 +580,10 @@
       };
     }
 
-    initGrid();
+    window.addEventListener('resize', () => rebuildGridIfNeeded(false));
+    window.addEventListener('orientationchange', () => setTimeout(() => rebuildGridIfNeeded(false), 100));
+
+    rebuildGridIfNeeded(true);
     connectWs();
   </script>
 </body>

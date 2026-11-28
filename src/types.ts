@@ -6,6 +6,7 @@ export type HudMode = 'Off' | 'Pinned' | 'Peek';
 
 export interface HudSettings {
   mode: HudMode;
+  orientation?: 'portrait' | 'landscape';
   dock_position: string;
   custom_x?: number;
   custom_y?: number;
@@ -22,6 +23,7 @@ export interface LinkSettings {
   require_pin: boolean;
   pin: string;
   allow_touch_trigger: boolean;
+  orientation?: 'auto' | 'landscape' | 'portrait';
 }
 
 export interface LinkStatus {
@@ -201,6 +203,31 @@ export const NUMPAD_KEYS_LAYOUT: NumpadKeyDef[] = [
   // Row 5
   { id: 'numpad_0', defaultLabel: '0', gridArea: 'r5c1', row: 5, col: 1, colSpan: 2, category: 'number' },
   { id: 'numpad_decimal', defaultLabel: '.', gridArea: 'r5c3', row: 5, col: 3, category: 'number' },
+];
+
+export const LANDSCAPE_NUMPAD_KEYS_LAYOUT: NumpadKeyDef[] = [
+  // Row 1 (6 columns)
+  { id: 'numpad_numlock', defaultLabel: 'Num', gridArea: 'r1c1', row: 1, col: 1, category: 'control' },
+  { id: 'numpad_7', defaultLabel: '7', gridArea: 'r1c2', row: 1, col: 2, category: 'number' },
+  { id: 'numpad_8', defaultLabel: '8', gridArea: 'r1c3', row: 1, col: 3, category: 'number' },
+  { id: 'numpad_9', defaultLabel: '9', gridArea: 'r1c4', row: 1, col: 4, category: 'number' },
+  { id: 'numpad_divide', defaultLabel: '/', gridArea: 'r1c5', row: 1, col: 5, category: 'operator' },
+  { id: 'numpad_multiply', defaultLabel: '*', gridArea: 'r1c6', row: 1, col: 6, category: 'operator' },
+
+  // Row 2
+  { id: 'numpad_subtract', defaultLabel: '-', gridArea: 'r2c1', row: 2, col: 1, category: 'operator' },
+  { id: 'numpad_4', defaultLabel: '4', gridArea: 'r2c2', row: 2, col: 2, category: 'number' },
+  { id: 'numpad_5', defaultLabel: '5', gridArea: 'r2c3', row: 2, col: 3, category: 'number' },
+  { id: 'numpad_6', defaultLabel: '6', gridArea: 'r2c4', row: 2, col: 4, category: 'number' },
+  { id: 'numpad_add', defaultLabel: '+', gridArea: 'r2c5', row: 2, col: 5, category: 'operator' },
+  { id: 'numpad_enter', defaultLabel: 'Enter', gridArea: 'r2c6', row: 2, col: 6, rowSpan: 2, category: 'action' },
+
+  // Row 3
+  { id: 'numpad_0', defaultLabel: '0', gridArea: 'r3c1', row: 3, col: 1, category: 'number' },
+  { id: 'numpad_1', defaultLabel: '1', gridArea: 'r3c2', row: 3, col: 2, category: 'number' },
+  { id: 'numpad_2', defaultLabel: '2', gridArea: 'r3c3', row: 3, col: 3, category: 'number' },
+  { id: 'numpad_3', defaultLabel: '3', gridArea: 'r3c4', row: 3, col: 4, category: 'number' },
+  { id: 'numpad_decimal', defaultLabel: '.', gridArea: 'r3c5', row: 3, col: 5, category: 'number' },
 ];
 
 export const ALL_NUMPAD_KEYS: string[] = NUMPAD_KEYS_LAYOUT.map((k) => k.id);
