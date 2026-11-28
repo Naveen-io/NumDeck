@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Naveen-io/NumDeck/releases"><img src="https://img.shields.io/badge/Release-v3.0.0-blue?style=flat-square" alt="Release 3.0.0"></a>
+  <a href="https://github.com/Naveen-io/NumDeck/releases"><img src="https://img.shields.io/badge/Release-v3.1.1-blue?style=flat-square" alt="Release 3.1.1"></a>
   <a href="https://microsoft.com/windows"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&style=flat-square" alt="Windows 10/11"></a>
   <a href="https://kernel.org"><img src="https://img.shields.io/badge/Linux-Ubuntu%20%7C%20Debian%20%7C%20Arch%20%7C%20Fedora-FCC624?logo=linux&logoColor=black&style=flat-square" alt="Linux"></a>
   <a href="https://rust-lang.org"><img src="https://img.shields.io/badge/Backend-Rust%20%28Zero--Polling%29-DEA584?logo=rust&style=flat-square" alt="Rust Backend"></a>
@@ -18,59 +18,69 @@
 ---
 
 <p align="center">
-  <img src="assets/screenshots/numdeck_workspace.png" alt="NumDeck Main Workspace" width="900" style="border-radius: 12px; border: 1px solid #1F2532;" />
+  <img src="assets/screenshots/numdeck_workspace.png" alt="NumDeck v3.1.1 Main Deck Workspace" width="900" style="border-radius: 12px; border: 1px solid #1F2532;" />
 </p>
 
 ## Overview
 
-**NumDeck** transforms any standard physical numeric keypad into a powerful, customizable desktop control surface—bringing the convenience of expensive macro pads, audio mixers, and Stream Decks to your existing laptop keyboard or external USB numpad with **zero additional hardware cost**.
+**NumDeck** transforms any standard physical numeric keypad into a powerful, customizable desktop control surface—bringing the convenience of dedicated macro pads, per-app audio mixers, and Stream Decks to your existing laptop keyboard or external USB numpad with **zero additional hardware cost**.
 
 ---
 
-## What's New in NumDeck 3.0
+## Interface Gallery
 
-1. **NumDeck Smart HUD (Floating Desktop Overlay)**:
-   - Always-on-top, semi-transparent, non-focus-stealing (`WS_EX_NOACTIVATE`) overlay mirroring the exact 17-key physical layout.
-   - **Portrait (`4×5`) & Landscape (`6×3` Wide Bar)**: Switch between vertical numpad mode and a sleek horizontal deck bar, dockable to corners or `Top Center` / `Bottom Center`.
-   - **Peek Mode**: Pops up automatically when toggling Deck Mode, switching profiles/layers, pressing keys, or adjusting audio, then fades out smoothly.
-   - **Pinned Mode**: Stays visible at any docked edge or custom dragged coordinates, with optional mouse click-through.
+| Overview Dashboard | Virtual GoXLR Audio Mixer |
+| :---: | :---: |
+| <img src="assets/screenshots/numdeck_home.png" alt="NumDeck Overview Dashboard" width="430" /> | <img src="assets/screenshots/numdeck_mixer.png" alt="NumDeck Audio Mixer & Preloaded Presets" width="430" /> |
+| **Smart HUD & Phone Link Studio** | **Dark & Pastel Workspace Themes** |
+| <img src="assets/screenshots/numdeck_hud_link.png" alt="Smart HUD and Phone Link Studio" width="430" /> | <img src="assets/screenshots/numdeck_themes.png" alt="Dark and Pastel Workspace Themes" width="430" /> |
 
-2. **Virtual GoXLR (Per-App Audio Mixer)**:
+---
+
+## What's New in NumDeck 3.1
+
+1. **Redesigned Studio UI, Single-Viewport Layouts & Themes**:
+   - **No-Scroll Overview & My Deck**: Clean, viewport-fitted layouts with a collapsible sidebar, header utility dock, `Ctrl+K` quick key search, and multi-color official brand icons.
+   - **11 Built-in Themes**: Switch live between **Dark Modes** (*Midnight Slate*, *Obsidian Cyber*, *Nordic Forest*, *Royal Amethyst*), **Dark Pastels** (*Pastel Lavender*, *Pastel Mint*, *Pastel Peach*, *Pastel Rose Dusk*), and **Soft Pastels** (*Pastel Sky*, *Pastel Blossom*, *Pastel Matcha*).
+
+2. **NumDeck Smart HUD (Floating Desktop Overlay)**:
+   - Always-on-top, semi-transparent, non-focus-stealing (`WS_EX_NOACTIVATE`) overlay mirroring the exact 17-key physical layout with an interactive screen dock previewer.
+   - **Portrait (`4×5`) & Landscape (`6×3` Wide Bar)**: Switch between vertical numpad mode and a sleek horizontal deck bar, dockable to corners or centered top/bottom edges.
+   - **Peek Mode & Pinned Mode**: Pops up automatically on Deck Mode changes, profile/layer switches, key presses, or volume changes, or stays pinned with optional click-through.
+
+3. **Virtual GoXLR (Per-App Audio Mixer + Preloaded Presets)**:
    - Native Windows Core Audio COM (`IAudioSessionManager2`, `ISimpleAudioVolume`, `IAudioEndpointVolume`) & Linux `pactl` per-application volume control.
-   - Independently adjust or mute **Discord**, **Spotify**, **Active Foreground Game/Window** (`active_window`), **Master Output**, and **Microphone**, with hold-to-slide smooth volume stepping.
-   - Live Audio OSD popup bar displays app icon, label, mute status, and percentage on screen.
-   - Includes a dedicated **Audio Mixer** tab and **1-Click GoXLR Numpad Layout** template (also pre-loaded onto `Gaming` Layer B).
+   - Includes **4 1-Click Mixer Presets** (*Streamer & Gamer*, *Creator & OBS Studio*, *Focus & Media*, *Meetings & Calls*) plus **8 Preloaded App Strips** (*Spotify*, *Discord*, *Chrome*, *Edge*, *OBS Studio*, *VLC*, *Firefox*, *Teams*) with instant Layer B key column binding and live OSD popups.
 
-3. **NumDeck Link (Phone / Tablet Second Screen)**:
-   - Built-in local LAN HTTP + RFC 6455 WebSocket server with instant QR code pairing and optional 4-digit PIN lock.
-   - Place any smartphone or tablet next to your physical numpad in **Portrait (`4×5`)** or **Landscape (`6×3` Wide Bar)**—with **Auto-Rotate** detection and a tap-to-cycle layout pill—to display crisp live icons, labels, active layer, and animated key feedback in real time.
+4. **NumDeck Link (Phone / Tablet Second Screen)**:
+   - Built-in local LAN HTTP + RFC 6455 WebSocket server with auto-refreshing QR code pairing, multi-IP switching for Wi-Fi/hotspots, WebSocket heartbeat keepalive, and optional 4-digit PIN lock.
+   - Place any smartphone or tablet next to your physical numpad in **Portrait (`4×5`)** or **Landscape (`6×3` Wide Bar)** with **Auto-Rotate** detection.
 
 ### Core Foundations (2.0+)
-- **Global Deck Mode Hotkey (`Ctrl + Shift + D`)**: Interactive shortcut recorder and conflict guard.
-- **Reliable Physical Numpad Detection & USB Isolation**: Distinguishes external USB keypads from built-in laptop keyboards using Raw Input (`WM_INPUT` + `WM_DEVICECHANGE` unplug pass-through).
+- **Global Deck Mode Hotkey (`Ctrl + Shift + D`)**: Interactive shortcut recorder and conflict guard (plus Triple-Escape emergency disarm).
+- **Reliable Physical Numpad Detection & USB Separation**: Distinguishes external USB keypads from built-in laptop keyboards using Raw Input (`WM_INPUT` + `WM_DEVICECHANGE`).
 - **Two-Layer Support (`Layer A` & `Layer B`)**: Doubles profile capacity with dedicated `ToggleLayer` / `SwitchLayer` actions.
-- **Zero-Polling Automatic Profile Switching**: Instant event-driven foreground switching (`SetWinEventHook`) with 0.0% idle CPU.
-- **Defender-Compliant Native Win32 Engine**: Zero child `powershell.exe` spawning; uses native Win32 APIs (`GetOpenFileNameW`, `ExtractIconExW`, `GetDIBits`).
+- **Zero-Polling Automatic Profile Switching**: Instant event-driven foreground switching (`SetWinEventHook`) with minimal CPU overhead.
 
 ---
 
-## Release Artifacts & SHA-256 Checksums (v3.0.0)
+## Release Artifacts & SHA-256 Checksums (v3.1.1)
 
 | File | Type | SHA-256 Checksum |
 | :--- | :--- | :--- |
-| **`NumDeck-Windows-Setup.exe`** (`NumDeck_3.0.0_x64-setup.exe`) | NSIS Installer | `BC20781EFFAB5A77D5B273C0478A2BDE4E1D4D128AC926514A5E4539E1641C44` |
-| **`NumDeck-Windows-Installer.msi`** (`NumDeck_3.0.0_x64_en-US.msi`) | MSI Package | `FB3A560155C6E89002FAC6C1E3BAA03FFB46129D2C81FCC053D876B618ED3A18` |
-| **`NumDeck-Windows-Portable.exe`** (`numdeck.exe`) | Standalone Portable | `962210A18A994012D43D3E65AB1349177F77E099E1F375BB25CAE1623DC66146` |
+| **`NumDeck_3.1.1_x64-setup.exe`** (`NumDeck-Windows-Setup.exe`) | NSIS Installer | `1B98D48A1081A1FFA0363D2C99FEA87670894DD39E10F9A00D29B2A5FE345BF2` |
+| **`NumDeck_3.1.1_x64_en-US.msi`** (`NumDeck-Windows-Installer.msi`) | MSI Package | `F37B256F2B8E002B8687219CD7E226D32AC518B1F9A780431B87629C84145428` |
+| **`numdeck.exe`** (`NumDeck-Windows-Portable.exe`) | Standalone Portable | `4EADC27986E6F88B1C4017774612AEEC454018EB498536F6BB299287E83B4898` |
 
 ---
 
 ## Installation & Downloads
 
-### 🪟 Windows (Windows 10 / 11)
+### Windows (Windows 10 / 11)
 - **Installer (Recommended)**: Download **`NumDeck-Windows-Setup.exe`** from [GitHub Releases](https://github.com/Naveen-io/NumDeck/releases) and follow the setup wizard.
 - **Portable**: Download **`NumDeck-Windows-Portable.exe`** and launch directly without installing.
 
-### 🐧 Linux (Ubuntu, Debian, Fedora, Arch, and more)
+### Linux (Ubuntu, Debian, Fedora, Arch, and more)
 - **AppImage (Universal)**: Download **`NumDeck-Linux-x86_64.AppImage`**, run `chmod +x NumDeck-Linux-x86_64.AppImage`, and launch.
 - **Debian / Ubuntu Package**:
   ```bash
@@ -83,9 +93,9 @@
 ## How to Use NumDeck
 
 1. **Global Hotkey**: Press **`Ctrl + Shift + D`** from anywhere to toggle Deck Mode on or off (Emergency Disarm: tap **Escape 3 times** rapidly).
-2. **Smart HUD**: Use **HUD & Link** to switch between **Peek Mode** (auto-fade overlay) and **Pinned Mode** (always visible).
-3. **Virtual GoXLR**: Open **Audio Mixer** to test channels or load the 1-click GoXLR layout onto Layer B (`Gaming` &rarr; `Layer B` comes ready out of the box).
-4. **Phone Link**: Turn ON **NumDeck Link** in **HUD & Link**, scan the QR code with your phone camera, and enjoy tactile hardware keys paired with a live dynamic companion display.
+2. **Smart HUD**: Use **HUD & Link** to configure the visual dock overlay in **Peek Mode** or **Pinned Mode**.
+3. **Virtual GoXLR**: Open **Audio Mixer** to control live apps or apply a 1-click GoXLR layout preset onto Layer A or Layer B.
+4. **Phone Link**: Turn ON **Phone Link Display** in **HUD & Link**, scan the QR code with your phone browser over the same Wi-Fi/hotspot, and tap or watch keys trigger live.
 
 ---
 
