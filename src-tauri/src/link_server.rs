@@ -107,7 +107,11 @@ impl LinkServer {
         } else {
             cfg.port
         };
-        let ip = detect_local_ip();
+        let available_ips = detect_all_local_ips();
+        let ip = available_ips
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "127.0.0.1".to_string());
         let base_url = format!("http://{}:{}", ip, port);
         let url = if cfg.require_pin && !cfg.pin.is_empty() {
             format!("{}/?pin={}", base_url, cfg.pin)
@@ -122,6 +126,7 @@ impl LinkServer {
             url,
             base_url,
             ip,
+            available_ips,
             port,
             pin: cfg.pin,
             require_pin: cfg.require_pin,
@@ -385,8 +390,10 @@ fn handle_connection(
     let method = parts.next().unwrap_or("");
     let raw_target = parts.next().unwrap_or("/");
 
-    if method != "GET" {
-        let _ = stream.write_all(b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\n\r\n");
+    if method != "GET" && method != "HEAD" {
+        let _ = stream.write_all(b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        let _ = stream.flush();
+        let _ = stream.shutdown(Shutdown::Write);
         return;
     }
 
@@ -405,9 +412,24 @@ fn handle_connection(
         }
     }
 
+    if path == "/health" {
+        let health_body = b"{\"ok\":true,\"service\":\"numdeck-link\"}";
+        let head = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+            health_body.len()
+        );
+        let _ = stream.write_all(head.as_bytes());
+        if method == "GET" {
+            let _ = stream.write_all(health_body);
+        }
+        let _ = stream.flush();
+        let _ = stream.shutdown(Shutdown::Write);
+        return;
+    }
+
     let is_ws = headers
         .get("upgrade")
-        .map(|v| v.eq_ignore_ascii_case("websocket"))
+        .map(|v| v.to_lowercase().contains("websocket"))
         .unwrap_or(false)
         && path == "/ws";
 
@@ -419,7 +441,12 @@ fn handle_connection(
             body.len()
         );
         let _ = stream.write_all(resp_head.as_bytes());
-        let _ = stream.write_all(body);
+        if method == "GET" {
+            let _ = stream.write_all(body);
+        }
+        let _ = stream.flush();
+        let _ = stream.shutdown(Shutdown::Write);
+        log::info!("NumDeck Link served {} {} ({} bytes)", method, path, body.len());
         return;
     }
 
@@ -448,6 +475,8 @@ fn handle_connection(
         .to_string();
         let _ = write_ws_frame(&mut stream, 0x1, auth_err.as_bytes());
         let _ = write_ws_frame(&mut stream, 0x8, &[]);
+        let _ = stream.flush();
+        let _ = stream.shutdown(Shutdown::Write);
         return;
     }
 
@@ -501,16 +530,24 @@ fn handle_connection(
         };
 
         match opcode {
-            0x8 => break, // Close frame
+            0x8 => {
+                // RFC 6455 close handshake reply before closing TCP
+                let _ = write_ws_frame(&mut stream, 0x8, &[]);
+                break;
+            }
             0x9 => {
-                // Ping -> respond with Pong over tx? Send directly or close on fail
-                let _ = tx.send("{\"type\":\"pong\"}".to_string());
+                // RFC 6455 Pong frame (opcode 0xA)
+                let _ = write_ws_frame(&mut stream, 0xA, &payload);
             }
             0x1 => {
                 // Text frame command from phone
                 if let Ok(text) = std::str::from_utf8(&payload) {
                     if let Ok(cmd) = serde_json::from_str::<ClientIncomingMsg>(text) {
-                        handle_remote_command(&app, &settings, cmd);
+                        if cmd.msg_type == "ping" {
+                            let _ = tx.send("{\"type\":\"pong\"}".to_string());
+                        } else {
+                            handle_remote_command(&app, &settings, cmd);
+                        }
                     }
                 }
             }
@@ -640,21 +677,57 @@ fn extract_query_param(query: &str, name: &str) -> Option<String> {
     None
 }
 
-/// Discovers the primary active LAN IPv4 address using zero-packet OS route resolution
-pub fn detect_local_ip() -> String {
-    for target in ["8.8.8.8:80", "192.168.1.1:80", "10.0.0.1:80"] {
+/// Discovers active local LAN IPv4 addresses sorted by usefulness (Wi-Fi/Ethernet LAN first)
+pub fn detect_all_local_ips() -> Vec<String> {
+    let mut ips: Vec<String> = Vec::new();
+    let probe_targets = [
+        "8.8.8.8:80",
+        "1.1.1.1:80",
+        "192.168.1.1:80",
+        "192.168.0.1:80",
+        "192.168.137.1:80",
+        "192.168.43.1:80",
+        "172.20.10.1:80",
+        "10.0.0.1:80",
+    ];
+    for target in probe_targets {
         if let Ok(sock) = UdpSocket::bind("0.0.0.0:0") {
             if sock.connect(target).is_ok() {
                 if let Ok(addr) = sock.local_addr() {
                     let ip = addr.ip().to_string();
-                    if !ip.starts_with("127.") && ip != "0.0.0.0" {
-                        return ip;
+                    if !ip.starts_with("127.") && ip != "0.0.0.0" && !ips.contains(&ip) {
+                        ips.push(ip);
                     }
                 }
             }
         }
     }
-    "127.0.0.1".to_string()
+
+    // Prioritize standard LAN subnets (192.168.* and 10.*) over virtual/link-local ranges
+    ips.sort_by_key(|ip| {
+        if ip.starts_with("192.168.") {
+            0
+        } else if ip.starts_with("10.") {
+            1
+        } else if ip.starts_with("172.") {
+            2
+        } else {
+            3
+        }
+    });
+
+    if ips.is_empty() {
+        ips.push("127.0.0.1".to_string());
+    }
+    ips
+}
+
+/// Discovers the primary active LAN IPv4 address using zero-packet OS route resolution
+pub fn detect_local_ip() -> String {
+    detect_all_local_ips()
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| "127.0.0.1".to_string())
 }
 
 // ---------------------------------------------------------------------------
@@ -834,5 +907,44 @@ mod tests {
         assert_eq!(extract_query_param("pin=4829", "pin"), Some("4829".to_string()));
         assert_eq!(extract_query_param("foo=1&pin=9921&bar=2", "pin"), Some("9921".to_string()));
         assert_eq!(extract_query_param("", "pin"), None);
+    }
+
+    #[test]
+    fn test_detect_local_ips_non_empty() {
+        let ips = detect_all_local_ips();
+        assert!(!ips.is_empty());
+    }
+
+    #[test]
+    fn test_ws_frame_roundtrip_and_large_payload() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let server = thread::spawn(move || {
+            let (mut sock, _) = listener.accept().unwrap();
+            let payload = vec![b'x'; 2048];
+            write_ws_frame(&mut sock, 0x1, &payload).unwrap();
+            let (op, msg) = read_ws_frame(&mut sock).unwrap();
+            assert_eq!(op, 0x1);
+            assert_eq!(msg, b"ping");
+        });
+
+        let mut client = TcpStream::connect(addr).unwrap();
+        let (op, data) = read_ws_frame(&mut client).unwrap();
+        assert_eq!(op, 0x1);
+        assert_eq!(data.len(), 2048);
+
+        // Send masked client frame (RFC 6455 client -> server masking bit 0x80)
+        let mask = [0x12, 0x34, 0x56, 0x78];
+        let raw = b"ping";
+        let mut frame = vec![0x81u8, 0x80 | (raw.len() as u8)];
+        frame.extend_from_slice(&mask);
+        for (i, b) in raw.iter().enumerate() {
+            frame.push(b ^ mask[i % 4]);
+        }
+        client.write_all(&frame).unwrap();
+        client.flush().unwrap();
+
+        server.join().unwrap();
     }
 }

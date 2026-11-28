@@ -31,6 +31,7 @@ export interface LinkStatus {
   url: string;
   base_url: string;
   ip: string;
+  available_ips?: string[];
   port: number;
   pin: string;
   require_pin: boolean;

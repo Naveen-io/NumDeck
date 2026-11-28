@@ -53,8 +53,10 @@ export const HudAndLinkView: React.FC<HudAndLinkViewProps> = ({
   onUpdateLinkSettings,
 }) => {
   const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null);
+  const [selectedIp, setSelectedIp] = useState<string>('');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setNotice(msg);
@@ -62,9 +64,17 @@ export const HudAndLinkView: React.FC<HudAndLinkViewProps> = ({
   };
 
   useEffect(() => {
-    invoke<LinkStatus>('get_link_status')
-      .then(setLinkStatus)
-      .catch(console.warn);
+    const fetchStatus = () => {
+      invoke<LinkStatus>('get_link_status')
+        .then((st) => {
+          setLinkStatus(st);
+          setLinkError(null);
+        })
+        .catch(() => {});
+    };
+    fetchStatus();
+
+    const interval = window.setInterval(fetchStatus, 4000);
 
     let unlisten: (() => void) | undefined;
     listen<LinkStatus>('link-status-changed', (e) => {
@@ -74,13 +84,31 @@ export const HudAndLinkView: React.FC<HudAndLinkViewProps> = ({
     });
 
     return () => {
+      window.clearInterval(interval);
       if (unlisten) unlisten();
     };
   }, []);
 
+  const availableIps = linkStatus?.available_ips?.length
+    ? linkStatus.available_ips
+    : linkStatus?.ip
+    ? [linkStatus.ip]
+    : [];
+
+  const activeIp =
+    selectedIp && availableIps.includes(selectedIp)
+      ? selectedIp
+      : linkStatus?.ip || '127.0.0.1';
+
+  const activeUrl = linkStatus?.running
+    ? `http://${activeIp}:${linkStatus.port}${
+        linkStatus.require_pin && linkStatus.pin ? `/?pin=${linkStatus.pin}` : ''
+      }`
+    : '';
+
   useEffect(() => {
-    if (linkStatus?.url && linkStatus.running) {
-      QRCode.toDataURL(linkStatus.url, {
+    if (activeUrl && linkStatus?.running) {
+      QRCode.toDataURL(activeUrl, {
         width: 180,
         margin: 2,
         color: {
@@ -93,19 +121,31 @@ export const HudAndLinkView: React.FC<HudAndLinkViewProps> = ({
     } else {
       setQrDataUrl('');
     }
-  }, [linkStatus?.url, linkStatus?.running]);
+  }, [activeUrl, linkStatus?.running]);
 
   const updateHud = async <K extends keyof HudSettings>(key: K, val: HudSettings[K]) => {
     const next = { ...hudSettings, [key]: val };
-    await onUpdateHudSettings(next);
-    showToast('Smart HUD updated');
+    try {
+      await onUpdateHudSettings(next);
+      showToast('Smart HUD updated');
+    } catch (e) {
+      console.warn(e);
+    }
   };
 
   const updateLink = async <K extends keyof LinkSettings>(key: K, val: LinkSettings[K]) => {
     const next = { ...linkSettings, [key]: val };
-    const status = await onUpdateLinkSettings(next);
-    setLinkStatus(status);
-    showToast('Phone Link updated');
+    try {
+      const status = await onUpdateLinkSettings(next);
+      setLinkStatus(status);
+      setLinkError(null);
+      showToast('Phone Link updated');
+    } catch (e) {
+      setLinkError(
+        'Phone Link server requires the installed NumDeck desktop app running on Windows.'
+      );
+      console.warn(e);
+    }
   };
 
   const hudOrientation = hudSettings.orientation || 'portrait';
@@ -375,72 +415,100 @@ export const HudAndLinkView: React.FC<HudAndLinkViewProps> = ({
             />
           </div>
 
-          {linkStatus?.error && (
+          {(linkStatus?.error || linkError) && (
             <div className="p-3 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/35 text-xs text-[#F87171]">
-              {linkStatus.error}
+              {linkStatus?.error || linkError}
             </div>
           )}
 
           {/* Pairing Panel OR Interactive Phone Preview */}
           {linkStatus?.running ? (
-            <div className="p-4 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex flex-col sm:flex-row items-center gap-4">
-              <div className="p-2 bg-white rounded-xl shrink-0 shadow-md">
-                {qrDataUrl ? (
-                  <img src={qrDataUrl} alt="NumDeck Link QR Code" className="w-32 h-32" />
-                ) : (
-                  <div className="w-32 h-32 flex items-center justify-center text-xs text-black">
-                    Generating QR...
-                  </div>
-                )}
-              </div>
-
-              <div className="flex-1 space-y-2.5 min-w-0 w-full">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">
-                    Wi-Fi Link
-                  </span>
-                  <div className="flex items-center gap-2 mt-1">
-                    <code className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#131722] border border-[#252D3D] text-xs font-mono text-[#3B82F6] truncate">
-                      {linkStatus.url}
-                    </code>
-                    <LoadingSuccessButton
-                      idleLabel="Copy"
-                      successLabel="Copied"
-                      idleWidth={72}
-                      successWidth={78}
-                      icon={<Copy size={12} />}
-                      onAction={async () => {
-                        await navigator.clipboard.writeText(linkStatus.url);
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-1">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">
-                      4-Digit PIN
-                    </span>
-                    <span className="text-base font-mono font-extrabold text-[#F8FAFC] tracking-widest">
-                      {linkStatus.require_pin ? linkStatus.pin : 'No PIN'}
-                    </span>
-                  </div>
-                  {linkStatus.require_pin && (
-                    <LoadingSuccessButton
-                      idleLabel="New PIN"
-                      successLabel="Updated"
-                      idleWidth={94}
-                      successWidth={96}
-                      icon={<RefreshCw size={12} />}
-                      onAction={async () => {
-                        const status = await invoke<LinkStatus>('regenerate_link_pin');
-                        setLinkStatus(status);
-                        showToast('New PIN generated');
-                      }}
-                    />
+            <div className="p-4 rounded-xl bg-[#0C0F17] border border-[#1E2535] space-y-3">
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                <div className="p-2 bg-white rounded-xl shrink-0 shadow-md">
+                  {qrDataUrl ? (
+                    <img src={qrDataUrl} alt="NumDeck Link QR Code" className="w-32 h-32" />
+                  ) : (
+                    <div className="w-32 h-32 flex items-center justify-center text-xs text-black">
+                      Generating QR...
+                    </div>
                   )}
                 </div>
+
+                <div className="flex-1 space-y-2.5 min-w-0 w-full">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">
+                      Wi-Fi Link
+                    </span>
+                    <div className="flex items-center gap-2 mt-1">
+                      <code className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#131722] border border-[#252D3D] text-xs font-mono text-[#3B82F6] truncate">
+                        {activeUrl}
+                      </code>
+                      <LoadingSuccessButton
+                        idleLabel="Copy"
+                        successLabel="Copied"
+                        idleWidth={72}
+                        successWidth={78}
+                        icon={<Copy size={12} />}
+                        onAction={async () => {
+                          await navigator.clipboard.writeText(activeUrl);
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">
+                        4-Digit PIN
+                      </span>
+                      <span className="text-base font-mono font-extrabold text-[#F8FAFC] tracking-widest">
+                        {linkStatus.require_pin ? linkStatus.pin : 'No PIN'}
+                      </span>
+                    </div>
+                    {linkStatus.require_pin && (
+                      <LoadingSuccessButton
+                        idleLabel="New PIN"
+                        successLabel="Updated"
+                        idleWidth={94}
+                        successWidth={96}
+                        icon={<RefreshCw size={12} />}
+                        onAction={async () => {
+                          const status = await invoke<LinkStatus>('regenerate_link_pin');
+                          setLinkStatus(status);
+                          showToast('New PIN generated');
+                        }}
+                      />
+                    )}
+                  </div>
+                </div>
               </div>
+
+              {availableIps.length > 1 && (
+                <div className="pt-2 border-t border-[#1E2535] flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] text-[#64748B] font-semibold mr-1">
+                    Switch IP:
+                  </span>
+                  {availableIps.map((ipOpt) => (
+                    <button
+                      key={ipOpt}
+                      type="button"
+                      onClick={() => setSelectedIp(ipOpt)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono border cursor-pointer ${
+                        ipOpt === activeIp
+                          ? 'bg-[#3B82F6]/20 border-[#3B82F6] text-[#60A5FA]'
+                          : 'bg-[#131722] border-[#252C39] text-[#94A3B8] hover:text-[#F1F5F9]'
+                      }`}
+                    >
+                      {ipOpt}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <p className="text-[10px] text-[#64748B] leading-relaxed">
+                Keep both PC and phone on the same Wi-Fi (or turn on PC Mobile Hotspot if your phone hotspot blocks local devices) and allow NumDeck through Windows Firewall if prompted.
+              </p>
             </div>
           ) : (
             <div className="p-4 rounded-xl bg-[#0C0F17] border border-dashed border-[#242D3F] flex items-center gap-4">

@@ -575,6 +575,8 @@ pub struct LinkStatus {
     pub url: String,
     pub base_url: String,
     pub ip: String,
+    #[serde(default)]
+    pub available_ips: Vec<String>,
     pub port: u16,
     pub pin: String,
     pub require_pin: bool,

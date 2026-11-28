@@ -754,9 +754,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <Keyboard size={21} strokeWidth={2.5} />
                       </div>
                       <div>
-                        <h3 className="text-base font-bold text-[#F8FAFC]">NumDeck 3.1.0</h3>
+                        <h3 className="text-base font-bold text-[#F8FAFC]">NumDeck 3.1.1</h3>
                         <span className="text-xs text-[#3B82F6] font-semibold">
-                          Studio UI Overhaul • Themes, Smart HUD &amp; GoXLR Mixer
+                          Studio UI Overhaul • Themes, Smart HUD, Phone Link &amp; GoXLR Mixer
                         </span>
                       </div>
                     </div>
@@ -768,7 +768,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       successWidth={94}
                       onAction={async () => {
                         await navigator.clipboard.writeText(
-                          `NumDeck v3.1.0 | Theme: ${activeThemeId} | Keyboards: ${connectedKeyboards.length}`
+                          `NumDeck v3.1.1 | Theme: ${activeThemeId} | Keyboards: ${connectedKeyboards.length}`
                         );
                       }}
                     />

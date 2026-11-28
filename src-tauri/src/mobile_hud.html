@@ -50,7 +50,7 @@
     .pill {
       font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
       padding: 4px 7px; border-radius: 7px; border: 1px solid var(--border);
-      background: var(--tile); color: #94A3B8; cursor: pointer;
+      background: var(--tile); color: #94A3B8; cursor: pointer; touch-action: manipulation;
     }
     .pill.blue { background: rgba(59,130,246,0.18); border-color: rgba(59,130,246,0.45); color: #60A5FA; }
     .pill.purple { background: rgba(139,92,246,0.2); border-color: rgba(139,92,246,0.5); color: #C4B5FD; }
@@ -117,7 +117,7 @@
       display: flex; flex-direction: column; align-items: center; justify-content: space-between;
       padding: 6px 5px; border-radius: 12px;
       background: var(--tile); border: 1px solid #222B3B;
-      color: #E2E8F0; cursor: pointer; overflow: hidden;
+      color: #E2E8F0; cursor: pointer; overflow: hidden; touch-action: manipulation;
       transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.15s ease;
     }
     .key.empty { background: var(--tile-empty); border-color: #1A202C; color: #475569; }
@@ -350,7 +350,9 @@
     let ws = null;
     let currentState = null;
     let osdTimer = null;
-    let activePin = new URLSearchParams(window.location.search).get('pin') || '';
+    let keepAliveTimer = null;
+    let activePin = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('numdeck_pin') || '';
+    if (activePin) sessionStorage.setItem('numdeck_pin', activePin);
     let localOrientPref = localStorage.getItem('numdeck_link_orient') || null;
     let activeIsLandscape = false;
     const tileRefs = {};
@@ -536,11 +538,13 @@
 
     function submitPin() {
       activePin = document.getElementById('pinInput').value.trim();
+      if (activePin) sessionStorage.setItem('numdeck_pin', activePin);
       document.getElementById('pinScreen').classList.remove('show');
       connectWs();
     }
 
     function connectWs() {
+      if (keepAliveTimer) { clearInterval(keepAliveTimer); keepAliveTimer = null; }
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const qs = activePin ? `?pin=${encodeURIComponent(activePin)}` : '';
       ws = new WebSocket(`${proto}//${location.host}/ws${qs}`);
@@ -550,6 +554,9 @@
         badge.textContent = 'Live';
         badge.className = 'pill green';
         document.getElementById('pinScreen').classList.remove('show');
+        keepAliveTimer = setInterval(() => {
+          if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'ping' }));
+        }, 20000);
       };
 
       ws.onmessage = (ev) => {
@@ -562,6 +569,7 @@
           } else if (msg.type === 'audio_osd') {
             showAudioOsd(msg);
           } else if (msg.type === 'auth_required') {
+            sessionStorage.removeItem('numdeck_pin');
             document.getElementById('pinMsg').textContent = msg.reason || 'Enter 4-digit PIN shown on your PC.';
             document.getElementById('pinScreen').classList.add('show');
           }
@@ -569,6 +577,7 @@
       };
 
       ws.onclose = () => {
+        if (keepAliveTimer) { clearInterval(keepAliveTimer); keepAliveTimer = null; }
         const badge = document.getElementById('connBadge');
         badge.textContent = 'Reconnecting';
         badge.className = 'pill red';

@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag to create/upload assets to (e.g. v3.1.0)'
+        description: 'Release tag to create/upload assets to (e.g. v3.1.1)'
         required: false
-        default: 'v3.1.0'
+        default: 'v3.1.1'
   push:
     tags:
       - 'v*'
@@ -164,13 +164,13 @@ jobs:
             if [[ "${{ github.ref }}" == refs/tags/* ]]; then
               TAG="${{ github.ref_name }}"
             else
-              TAG="v3.1.0"
+              TAG="v3.1.1"
             fi
           fi
           echo "Publishing Release Tag: $TAG"
 
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "NumDeck $TAG — Major UI Overhaul, Dark & Pastel Themes, GoXLR Presets & Smart HUD Studio" --generate-notes
+            gh release create "$TAG" --title "NumDeck $TAG — Phone Link Fix, Dark & Pastel Themes & UI Studio" --generate-notes
           fi
 
           gh release upload "$TAG" release-assets/* --clobber
