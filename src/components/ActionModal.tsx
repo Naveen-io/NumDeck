@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { KeyAssignment, ActionConfig, ActionStep, Profile, AudioSessionInfo } from '../types';
 import { IconRenderer } from './IconRenderer';
 import { invoke } from '@tauri-apps/api/core';
@@ -20,12 +20,16 @@ import {
   Upload,
   Sliders
 } from 'lucide-react';
+import { FileDrop } from './motion/FileDrop';
+import { NumberStepper } from './motion/NumberStepper';
+import { LoadingSuccessButton } from './motion/LoadingSuccessButton';
+import { LoaderOne } from './ui/loader';
 
 interface ActionModalProps {
   keyId: string;
   initialAssignment?: KeyAssignment;
   profiles: Profile[];
-  onSave: (assignment: KeyAssignment) => void;
+  onSave: (assignment: KeyAssignment) => Promise<void> | void;
   onCancel: () => void;
   onTest: (action: ActionConfig) => void;
 }
@@ -67,7 +71,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   const [isExtracting, setIsExtracting] = useState(false);
   const [iconCategory, setIconCategory] = useState<'all' | 'apps' | 'web' | 'system'>('all');
   const [iconSearch, setIconSearch] = useState('');
-  const customIconInputRef = useRef<HTMLInputElement | null>(null);
+  const [showIconDrop, setShowIconDrop] = useState(false);
 
   const detectUrlIcon = (url: string) => {
     const lower = url.toLowerCase();
@@ -122,21 +126,27 @@ export const ActionModal: React.FC<ActionModalProps> = ({
     }
   };
 
-  const handleCustomIconUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      if (typeof event.target?.result === 'string') {
-        setIcon(event.target.result);
-        if (!label || label === 'New Action') {
-          const cleanName = file.name.replace(/\.[^/.]+$/, '');
-          setLabel(cleanName.charAt(0).toUpperCase() + cleanName.slice(1));
+  const handleCustomIconUpload = async (file: File): Promise<string> => {
+    if (!file.type.startsWith('image/')) {
+      throw new Error('Select a valid PNG, JPG, SVG, or WebP image');
+    }
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        if (typeof event.target?.result === 'string') {
+          setIcon(event.target.result);
+          if (!label || label === 'New Action') {
+            const cleanName = file.name.replace(/\.[^/.]+$/, '');
+            setLabel(cleanName.charAt(0).toUpperCase() + cleanName.slice(1));
+          }
+          resolve('Custom icon loaded');
+        } else {
+          reject(new Error('Could not read image'));
         }
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+      };
+      reader.onerror = () => reject(new Error('File read failed'));
+      reader.readAsDataURL(file);
+    });
   };
 
   const getCategoryFromAction = (action?: ActionConfig): ActionCategory => {
@@ -320,7 +330,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
 
   const handleSave = () => {
     const action = buildCurrentAction();
-    onSave({
+    return onSave({
       key_id: keyId,
       label,
       icon,
@@ -410,23 +420,28 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                 Select Icon
               </label>
               <div className="flex items-center gap-2">
-                <input
-                  type="file"
-                  ref={customIconInputRef}
-                  accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif"
-                  className="hidden"
-                  onChange={handleCustomIconUpload}
-                />
                 <button
                   type="button"
-                  onClick={() => customIconInputRef.current?.click()}
+                  onClick={() => setShowIconDrop((v) => !v)}
                   className="text-xs font-semibold text-[#397BFF] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <Upload size={12} />
-                  <span>Upload Custom (PNG/SVG)</span>
+                  <span>{showIconDrop ? 'Hide Upload Dropzone' : 'Upload Custom (PNG/SVG)'}</span>
                 </button>
               </div>
             </div>
+
+            {showIconDrop && (
+              <div className="mb-3">
+                <FileDrop
+                  title="Drop custom icon here"
+                  subtitle="PNG, JPG, SVG, or WebP up to 2 MB"
+                  accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif"
+                  maxBytes={2 * 1024 * 1024}
+                  onFile={handleCustomIconUpload}
+                />
+              </div>
+            )}
 
             <div className="space-y-3 p-3 rounded-xl bg-[#12151C] border border-[#252C39]">
               {/* Category Filter Pills and Search */}
@@ -598,9 +613,9 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                     <button
                       type="button"
                       onClick={handleBrowseExecutable}
-                      className="text-xs font-semibold text-[#397BFF] hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-xs font-semibold text-[#397BFF] hover:underline flex items-center gap-1.5 cursor-pointer"
                     >
-                      <FolderSearch size={13} />
+                      {isExtracting ? <LoaderOne className="scale-50 -mx-2" /> : <FolderSearch size={13} />}
                       <span>{isExtracting ? 'Extracting Icon...' : 'Browse Executable (.exe)...'}</span>
                     </button>
                   </div>
@@ -784,21 +799,22 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-xs font-medium text-[#929CAC] block mb-1">
+                    <label className="text-xs font-medium text-[#929CAC] block mb-1.5">
                       {audioOperation === 'set_volume'
-                        ? `Target Level: ${Math.round(audioAmount * 100)}%`
+                        ? 'Target Level'
                         : audioOperation === 'mute_toggle'
                         ? 'Toggle State'
-                        : `Step Size: ${Math.round(audioAmount * 100)}%`}
+                        : 'Step Size'}
                     </label>
                     {audioOperation !== 'mute_toggle' ? (
-                      <input
-                        type="range"
+                      <NumberStepper
+                        value={Math.round(audioAmount * 100)}
                         min={audioOperation === 'set_volume' ? 0 : 1}
                         max={audioOperation === 'set_volume' ? 100 : 25}
-                        value={Math.round(audioAmount * 100)}
-                        onChange={(e) => setAudioAmount(Number(e.target.value) / 100)}
-                        className="w-full mt-2 accent-[#397BFF] cursor-pointer"
+                        stepAmount={audioOperation === 'set_volume' ? 5 : 1}
+                        suffix="%"
+                        ariaLabel="Audio step or level percentage"
+                        onChange={(pct) => setAudioAmount(pct / 100)}
                       />
                     ) : (
                       <span className="text-[11px] text-[#64748B] block mt-2">
@@ -853,20 +869,19 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                       <span className="text-xs font-mono text-[#F4F6FA] flex-1 truncate">
                         {step.action.type}
                       </span>
-                      <div className="flex items-center gap-1">
-                        <input
-                          type="number"
-                          value={step.delay_ms}
-                          onChange={(e) => {
-                            const newSteps = [...multiSteps];
-                            newSteps[idx].delay_ms = parseInt(e.target.value) || 0;
-                            setMultiSteps(newSteps);
-                          }}
-                          className="w-16 px-1.5 py-0.5 bg-[#12151C] border border-[#252C39] rounded text-[11px] font-mono text-[#F4F6FA]"
-                          placeholder="ms"
-                        />
-                        <span className="text-[10px] text-[#626D7E]">ms</span>
-                      </div>
+                      <NumberStepper
+                        value={step.delay_ms}
+                        min={0}
+                        max={5000}
+                        stepAmount={50}
+                        suffix="ms"
+                        ariaLabel={`Step ${idx + 1} delay milliseconds`}
+                        onChange={(nextMs) => {
+                          const newSteps = [...multiSteps];
+                          newSteps[idx] = { ...newSteps[idx], delay_ms: nextMs };
+                          setMultiSteps(newSteps);
+                        }}
+                      />
                       <button
                         type="button"
                         onClick={() => setMultiSteps(multiSteps.filter((_, i) => i !== idx))}
@@ -994,14 +1009,16 @@ export const ActionModal: React.FC<ActionModalProps> = ({
             >
               Cancel
             </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              className="py-2 px-5 rounded-lg text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#2563EB] border border-[#3B82F6] flex items-center gap-1.5 cursor-pointer"
-            >
-              <Check size={14} />
-              <span>Save Action</span>
-            </button>
+            <LoadingSuccessButton
+              idleLabel="Save Action"
+              successLabel="Saved"
+              idleWidth={130}
+              successWidth={106}
+              icon={<Check size={14} />}
+              onAction={async () => {
+                await Promise.resolve(handleSave());
+              }}
+            />
           </div>
         </div>
       </div>

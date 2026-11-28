@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { 
-  Keyboard, 
-  LayoutGrid, 
-  CheckCircle2, 
-  ArrowRight, 
-  ArrowLeft, 
-  Power, 
-  Check 
+import {
+  Keyboard,
+  LayoutGrid,
+  CheckCircle2,
+  ArrowRight,
+  ArrowLeft,
+  Power,
+  Check,
 } from 'lucide-react';
+import { TextAnimate } from './magicui/text-animate';
 
 interface OnboardingModalProps {
   onStartCalibration: () => void;
@@ -45,6 +46,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             <span className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC]">NumDeck Setup</span>
           </div>
           <button
+            type="button"
             onClick={onDismiss}
             className="text-xs text-[#94A3B8] hover:text-[#F8FAFC] px-2 py-1 rounded cursor-pointer"
           >
@@ -55,14 +57,13 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         {/* Step Progress Bar */}
         <div className="h-1 bg-[#1A1F2B] w-full">
           <div
-            className="h-full bg-[#3B82F6]"
+            className="h-full bg-[#3B82F6] transition-all duration-300"
             style={{ width: `${(step / totalSteps) * 100}%` }}
           />
         </div>
 
         {/* Step Content */}
         <div className="p-8 space-y-6">
-          {/* Step 1: Welcome */}
           {step === 1 && (
             <div className="space-y-4 text-center">
               <div className="w-12 h-12 mx-auto rounded-xl bg-[#182030] border border-[#2B3A54] flex items-center justify-center text-[#3B82F6]">
@@ -70,16 +71,25 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </div>
               <div className="space-y-1.5">
                 <span className="text-[11px] font-semibold text-[#3B82F6] uppercase tracking-wider">Step 1 of 5</span>
-                <h3 className="text-xl font-bold text-[#F8FAFC]">Welcome to NumDeck</h3>
+                <TextAnimate
+                  key="step1"
+                  as="h3"
+                  animation="blurInUp"
+                  by="word"
+                  startOnView={false}
+                  duration={0.28}
+                  className="text-xl font-bold text-[#F8FAFC]"
+                >
+                  Welcome to NumDeck
+                </TextAnimate>
                 <p className="text-xs text-[#94A3B8] max-w-md mx-auto leading-relaxed">
-                  NumDeck transforms your computer's physical numeric keypad into an automated macro deck, 
+                  NumDeck transforms your computer's physical numeric keypad into an automated macro deck,
                   bringing Stream Deck functionality to any laptop or USB keyboard.
                 </p>
               </div>
             </div>
           )}
 
-          {/* Step 2: What It Does */}
           {step === 2 && (
             <div className="space-y-4 text-center">
               <div className="w-12 h-12 mx-auto rounded-xl bg-[#182030] border border-[#2B3A54] flex items-center justify-center text-[#3B82F6]">
@@ -87,16 +97,25 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </div>
               <div className="space-y-1.5">
                 <span className="text-[11px] font-semibold text-[#3B82F6] uppercase tracking-wider">Step 2 of 5</span>
-                <h3 className="text-xl font-bold text-[#F8FAFC]">Two Modes, One Keypad</h3>
+                <TextAnimate
+                  key="step2"
+                  as="h3"
+                  animation="blurInUp"
+                  by="word"
+                  startOnView={false}
+                  duration={0.28}
+                  className="text-xl font-bold text-[#F8FAFC]"
+                >
+                  Two Modes, One Keypad
+                </TextAnimate>
                 <p className="text-xs text-[#94A3B8] max-w-md mx-auto leading-relaxed">
-                  Switch easily between <strong>Deck Mode</strong> (when you want to launch apps, adjust volume, and trigger hotkeys) 
+                  Switch easily between <strong>Deck Mode</strong> (when you want to launch apps, adjust volume, and trigger hotkeys)
                   and <strong>Normal Mode</strong> (when you need your standard number typing).
                 </p>
               </div>
             </div>
           )}
 
-          {/* Step 3: Default Keyboard System */}
           {step === 3 && (
             <div className="space-y-4 text-center">
               <div className="w-12 h-12 mx-auto rounded-xl bg-[#10B981]/15 border border-[#10B981]/30 flex items-center justify-center text-[#10B981]">
@@ -104,15 +123,24 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </div>
               <div className="space-y-1.5">
                 <span className="text-[11px] font-semibold text-[#3B82F6] uppercase tracking-wider">Step 3 of 5</span>
-                <h3 className="text-xl font-bold text-[#F8FAFC]">Ready Out of the Box</h3>
+                <TextAnimate
+                  key="step3"
+                  as="h3"
+                  animation="blurInUp"
+                  by="word"
+                  startOnView={false}
+                  duration={0.28}
+                  className="text-xl font-bold text-[#F8FAFC]"
+                >
+                  Ready Out of the Box
+                </TextAnimate>
                 <p className="text-xs text-[#94A3B8] max-w-md mx-auto leading-relaxed">
-                  The standard Windows keypad architecture is pre-configured. Standard laptop numpads and USB keypads work immediately with zero configuration required.
+                  The standard hardware keypad architecture is pre-configured. Standard laptop numpads and USB keypads work immediately with zero setup required.
                 </p>
               </div>
             </div>
           )}
 
-          {/* Step 4: Optional Calibration */}
           {step === 4 && (
             <div className="space-y-4 text-center">
               <div className="w-12 h-12 mx-auto rounded-xl bg-[#182030] border border-[#2B3A54] flex items-center justify-center text-[#3B82F6]">
@@ -120,16 +148,24 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </div>
               <div className="space-y-1.5">
                 <span className="text-[11px] font-semibold text-[#3B82F6] uppercase tracking-wider">Step 4 of 5</span>
-                <h3 className="text-xl font-bold text-[#F8FAFC]">Optional Calibration</h3>
+                <TextAnimate
+                  key="step4"
+                  as="h3"
+                  animation="blurInUp"
+                  by="word"
+                  startOnView={false}
+                  duration={0.28}
+                  className="text-xl font-bold text-[#F8FAFC]"
+                >
+                  Optional Calibration
+                </TextAnimate>
                 <p className="text-xs text-[#94A3B8] max-w-md mx-auto leading-relaxed">
-                  If you have an unusual external keypad or customized hardware layout, you can calibrate individual physical keys anytime in Settings. 
-                  Most users can skip calibration completely.
+                  If you have an unusual external keypad or customized hardware layout, you can calibrate individual physical keys anytime in Settings.
                 </p>
               </div>
             </div>
           )}
 
-          {/* Step 5: Complete & Credit */}
           {step === 5 && (
             <div className="space-y-4 text-center">
               <div className="w-12 h-12 mx-auto rounded-xl bg-[#2563EB] flex items-center justify-center text-white shadow-md">
@@ -137,13 +173,22 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </div>
               <div className="space-y-1.5">
                 <span className="text-[11px] font-semibold text-[#3B82F6] uppercase tracking-wider">Step 5 of 5</span>
-                <h3 className="text-xl font-bold text-[#F8FAFC]">You're Ready to Go!</h3>
+                <TextAnimate
+                  key="step5"
+                  as="h3"
+                  animation="blurInUp"
+                  by="word"
+                  startOnView={false}
+                  duration={0.28}
+                  className="text-xl font-bold text-[#F8FAFC]"
+                >
+                  You are Ready to Go
+                </TextAnimate>
                 <p className="text-xs text-[#94A3B8] max-w-md mx-auto leading-relaxed">
                   Open My Deck to explore your default key assignments or customize actions for your favorite applications.
                 </p>
               </div>
 
-              {/* Creator Credit Badge */}
               <div className="pt-3">
                 <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-[#202736] text-xs text-[#E2E8F0] font-medium">
                   <span>NumDeck</span>
@@ -159,6 +204,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         <div className="px-6 py-4 border-t border-[#202736] flex items-center justify-between bg-[#0B0D12]">
           {step > 1 ? (
             <button
+              type="button"
               onClick={prevStep}
               className="py-2 px-3 rounded-lg text-xs font-semibold text-[#94A3B8] hover:text-[#F8FAFC] flex items-center gap-1.5 cursor-pointer"
             >
@@ -167,6 +213,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             </button>
           ) : (
             <button
+              type="button"
               onClick={onDismiss}
               className="py-2 px-3 rounded-lg text-xs font-semibold text-[#64748B] hover:text-[#94A3B8] cursor-pointer"
             >
@@ -177,6 +224,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           <div className="flex items-center gap-2">
             {step === 4 && (
               <button
+                type="button"
                 onClick={() => {
                   onDismiss();
                   onStartCalibration();
@@ -188,6 +236,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             )}
 
             <button
+              type="button"
               onClick={nextStep}
               className="py-2 px-4 rounded-lg text-xs font-bold text-white bg-[#2563EB] hover:bg-[#3B82F6] flex items-center gap-1.5 shadow-sm cursor-pointer"
             >

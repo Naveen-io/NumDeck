@@ -1,17 +1,36 @@
 @import "tailwindcss";
+@import "./motion/tokens.css";
+@import "./motion/base.css";
 
 @layer base {
   :root {
-    --bg-main: #08090C;
-    --bg-sidebar: #0D0F14;
-    --bg-panel: #12151C;
-    --bg-elevated: #191E28;
-    --border-color: #252C39;
-    --text-primary: #F4F6FA;
-    --text-secondary: #929CAC;
-    --text-muted: #626D7E;
-    --accent-blue: #397BFF;
-    --accent-hover: #5B91FF;
+    --nd-bg: #08090C;
+    --nd-sidebar: #0B0D12;
+    --nd-card: #0D1017;
+    --nd-surface: #111520;
+    --nd-elevated: #182030;
+    --nd-border: #1F2532;
+    --nd-border-strong: #2B3A54;
+    --nd-text: #F4F6FA;
+    --nd-text-2: #CBD5E1;
+    --nd-text-muted: #8B96A8;
+    --nd-accent: #397BFF;
+    --nd-accent-hover: #5B91FF;
+    --nd-accent-fg: #FFFFFF;
+    --nd-accent-soft: rgba(57, 123, 255, 0.16);
+    --nd-keycap: #131722;
+    --nd-keycap-border: #232B3B;
+
+    --bg-main: var(--nd-bg);
+    --bg-sidebar: var(--nd-sidebar);
+    --bg-panel: var(--nd-surface);
+    --bg-elevated: var(--nd-elevated);
+    --border-color: var(--nd-border);
+    --text-primary: var(--nd-text);
+    --text-secondary: var(--nd-text-2);
+    --text-muted: var(--nd-text-muted);
+    --accent-blue: var(--nd-accent);
+    --accent-hover: var(--nd-accent-hover);
     --selected-bg: #14264A;
     --color-success: #65C991;
     --color-warning: #E9B86A;
@@ -19,44 +38,182 @@
   }
 
   body {
-    background-color: var(--bg-main);
-    color: var(--text-primary);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--nd-bg);
+    color: var(--nd-text);
+    font-family: var(--font);
     user-select: none;
     overflow: hidden;
     margin: 0;
     padding: 0;
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
-  /* Custom subtle dark scrollbars */
+  /* Custom theme-aware scrollbars */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #0D0F14;
+    background: var(--nd-sidebar);
   }
   ::-webkit-scrollbar-thumb {
-    background: #252C39;
+    background: var(--nd-border-strong);
     border-radius: 3px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #397BFF;
+    background: var(--nd-accent);
   }
 
-  /* Prevent Chromium spatial navigation focus outlines from sticking to buttons */
-  *:focus {
+  /* Prevent pointer/spatial focus noise on click while preserving keyboard :focus-visible rings */
+  *:focus:not(:focus-visible) {
     outline: none !important;
   }
 
-  button:focus, button:focus-visible {
-    outline: none !important;
+  button:focus-visible,
+  a:focus-visible,
+  [role="button"]:focus-visible,
+  [role="switch"]:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--nd-accent) !important;
+    outline-offset: 2px;
   }
 }
 
+/* Global theme palette bindings so every Dark, Dark Pastel, and Light Pastel preset
+   skins Sidebar, TopBar, Numpad Chassis, Keycaps, Inspector, Cards, and Modals cleanly */
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#08090C\] {
+  background-color: var(--nd-bg) !important;
+}
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#0B0D12\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#0B0E14\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#0D0F14\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#0E1117\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#0D1017\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#080A0E\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#0F1219\] {
+  background-color: var(--nd-sidebar) !important;
+}
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#10141D\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#111520\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#12151C\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#131722\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#0C0F17\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#0E1118\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#141822\] {
+  background-color: var(--nd-surface) !important;
+}
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#151923\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#151A26\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#161B26\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#161B28\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#171D2B\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#182030\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#181E2C\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#191E28\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#191F2E\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#1A1F2B\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#1E2433\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#1E2534\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#1E2535\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#202B40\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#202B42\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#222938\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#222B3E\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#252C39\] {
+  background-color: var(--nd-elevated) !important;
+}
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#142036\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#14264A\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#162033\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#182338\] {
+  background-color: var(--nd-accent-soft) !important;
+}
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#1F2532\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#1E2534\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#1E2535\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#202736\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#1A202C\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#222B3B\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#232B3B\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#242D3F\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#252C39\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#252D3D\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#252E40\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#263044\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#273042\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#273348\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#273349\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#28364E\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#2A3347\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#2A354C\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#2B384F\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#2B3A54\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#2C364B\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#2E3A54\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#34425E\] {
+  border-color: var(--nd-border) !important;
+}
+html[data-theme]:not([data-theme="midnight"]) .text-\[\#F4F6FA\],
+html[data-theme]:not([data-theme="midnight"]) .text-\[\#F8FAFC\],
+html[data-theme]:not([data-theme="midnight"]) .text-\[\#F1F5F9\],
+html[data-theme]:not([data-theme="midnight"]) .text-\[\#E2E8F0\],
+html[data-theme]:not([data-theme="midnight"]) .text-\[\#CBD5E1\] {
+  color: var(--nd-text) !important;
+}
+html[data-theme]:not([data-theme="midnight"]) .text-\[\#94A3B8\],
+html[data-theme]:not([data-theme="midnight"]) .text-\[\#929CAC\],
+html[data-theme]:not([data-theme="midnight"]) .text-\[\#64748B\],
+html[data-theme]:not([data-theme="midnight"]) .text-\[\#626D7E\] {
+  color: var(--nd-text-muted) !important;
+}
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#1D4ED8\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#2563EB\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#3B82F6\],
+html[data-theme]:not([data-theme="midnight"]) .bg-\[\#397BFF\] {
+  background-color: var(--nd-accent) !important;
+  color: var(--nd-accent-fg) !important;
+  border-color: var(--nd-accent) !important;
+}
+html[data-theme]:not([data-theme="midnight"]) .text-\[\#3B82F6\],
+html[data-theme]:not([data-theme="midnight"]) .text-\[\#397BFF\],
+html[data-theme]:not([data-theme="midnight"]) .text-\[\#60A5FA\] {
+  color: var(--nd-accent) !important;
+}
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#3B82F6\],
+html[data-theme]:not([data-theme="midnight"]) .border-\[\#397BFF\] {
+  border-color: var(--nd-accent) !important;
+}
+html[data-theme-mode="light"] .hover\:bg-\[\#181E2C\]:hover,
+html[data-theme-mode="light"] .hover\:bg-\[\#191E28\]:hover,
+html[data-theme-mode="light"] .hover\:bg-\[\#191F2E\]:hover,
+html[data-theme-mode="light"] .hover\:bg-\[\#141822\]:hover,
+html[data-theme-mode="light"] .hover\:bg-\[\#161B26\]:hover,
+html[data-theme-mode="light"] .hover\:bg-\[\#222B3E\]:hover,
+html[data-theme-mode="light"] .hover\:bg-\[\#202B40\]:hover,
+html[data-theme-mode="light"] .hover\:bg-\[\#1E2534\]:hover {
+  background-color: var(--nd-elevated) !important;
+}
+
+/* Compact proportional grid that fits comfortably in one viewport without vertical scrolling */
 .custom-grid-numpad {
   display: grid;
-  grid-template-columns: repeat(4, 82px);
-  grid-template-rows: repeat(5, 78px);
-  gap: 12px;
+  grid-template-columns: repeat(4, 74px);
+  grid-template-rows: repeat(5, 64px);
+  gap: 9px;
+}
+
+html[data-keypad-density="compact"] .custom-grid-numpad {
+  grid-template-columns: repeat(4, 68px);
+  grid-template-rows: repeat(5, 56px);
+  gap: 8px;
+}
+
+@media (min-height: 860px) {
+  .custom-grid-numpad {
+    grid-template-columns: repeat(4, 78px);
+    grid-template-rows: repeat(5, 70px);
+    gap: 10px;
+  }
 }

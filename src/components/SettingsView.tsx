@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Sliders, 
-  Keyboard, 
-  Palette, 
-  Info, 
-  RotateCcw, 
-  CheckCircle2, 
+import { motion } from 'motion/react';
+import {
+  Sliders,
+  Keyboard,
+  Palette,
+  Info,
+  RotateCcw,
   Check,
   RefreshCw,
   Crosshair,
@@ -14,9 +14,22 @@ import {
   Laptop,
   Command,
   Zap,
-  ShieldAlert
+  ShieldAlert,
+  Volume2,
+  Monitor,
 } from 'lucide-react';
-import { AppSettings, CalibrationProfile, KeyboardDeviceInfo, GlobalHotkeyConfig } from '../types';
+import {
+  AppSettings,
+  CalibrationProfile,
+  KeyboardDeviceInfo,
+  GlobalHotkeyConfig,
+} from '../types';
+import { APP_THEMES } from '../themes';
+import { ToggleSwitch } from './motion/ToggleSwitch';
+import { SegmentedControl } from './motion/SegmentedControl';
+import { WeightWave } from './motion/WeightWave';
+import { LoadingSuccessButton } from './motion/LoadingSuccessButton';
+import { Button } from './ui/button';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -30,13 +43,12 @@ interface SettingsViewProps {
   isDetectingKeyboard?: boolean;
   onStartDetectingKeyboard?: () => void;
   onStopDetectingKeyboard?: () => void;
-  isDeckMode?: boolean;
-  onToggleDeckMode?: () => void;
   onTestEmergencyDisarm?: () => void;
   isTargetConnected?: boolean;
 }
 
 type SettingsSection = 'general' | 'input' | 'appearance' | 'about';
+type ThemeFilter = 'all' | 'dark' | 'dark-pastel' | 'pastel';
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
@@ -50,27 +62,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   isDetectingKeyboard = false,
   onStartDetectingKeyboard,
   onStopDetectingKeyboard,
-  isDeckMode = false,
-  onToggleDeckMode,
   onTestEmergencyDisarm,
   isTargetConnected = true,
 }) => {
   const [activeSection, setActiveSection] = useState<SettingsSection>('general');
+  const [themeFilter, setThemeFilter] = useState<ThemeFilter>('all');
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [recordingHotkey, setRecordingHotkey] = useState(false);
+
+  const showNotice = (msg: string) => {
+    setSaveNotice(msg);
+    window.setTimeout(() => setSaveNotice(null), 2400);
+  };
 
   const updateSetting = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
     const updated = { ...settings, [key]: value };
     onUpdateSettings(updated);
-    showNotice('Preferences saved');
+    showNotice('Saved');
   };
 
-  const showNotice = (msg: string) => {
-    setSaveNotice(msg);
-    setTimeout(() => setSaveNotice(null), 2500);
-  };
-
-  // Shortcut Recording Listener
   useEffect(() => {
     if (!recordingHotkey) return;
 
@@ -78,7 +88,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       e.preventDefault();
       e.stopPropagation();
 
-      // Ignore bare modifier presses
       if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) {
         return;
       }
@@ -93,15 +102,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (keyName === ' ') keyName = 'SPACE';
       else if (keyName === 'ESCAPE') keyName = 'ESC';
 
-      // Require at least one modifier key to prevent locking standard keys
       if (mods.length === 0) {
-        showNotice('Shortcut must include at least one modifier (Ctrl, Alt, or Shift)');
-        return;
-      }
-
-      // Disallow plain Escape or triple-Escape conflict
-      if (keyName === 'ESC' && mods.length === 0) {
-        showNotice('Escape alone is reserved for Emergency Disarm');
+        showNotice('Hold Ctrl, Alt, or Shift along with another key');
         return;
       }
 
@@ -113,7 +115,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       updateSetting('global_hotkey', newHotkey);
       setRecordingHotkey(false);
-      showNotice(`Global hotkey saved: ${[...mods.map((m) => m.toUpperCase()), keyName].join('+')}`);
+      showNotice(
+        `Shortcut set to ${[...mods.map((m) => m.toUpperCase()), keyName].join(' + ')}`
+      );
     };
 
     window.addEventListener('keydown', handleKeyDown, { capture: true });
@@ -121,26 +125,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, [recordingHotkey]);
 
   const isCalibratedCustom = calibration?.is_completed && !!calibration.calibrated_at;
-
   const currentHotkey = settings.global_hotkey || {
     enabled: true,
     modifiers: ['ctrl', 'shift'],
     key: 'D',
   };
+  const hotkeyKeys = [...currentHotkey.modifiers.map((m) => m.toUpperCase()), currentHotkey.key];
 
-  const hotkeyDisplay = [...currentHotkey.modifiers.map((m) => m.toUpperCase()), currentHotkey.key].join(' + ');
+  const selectedDeviceId = settings.target_keyboard_device || 'all';
+  const activeDevice = connectedKeyboards.find((k) => k.id === selectedDeviceId);
+  const activeThemeId = settings.theme_id || 'midnight';
+  const keypadDensity = settings.keypad_density || 'cozy';
 
-  const activeDevice = connectedKeyboards.find((k) => k.id === settings.target_keyboard_device);
-  const activeDeviceName = activeDevice ? activeDevice.name : (settings.target_keyboard_device || 'All Keyboards');
-  const isIsolated = settings.target_keyboard_device && settings.target_keyboard_device !== 'all';
+  const navItems: Array<{
+    id: SettingsSection;
+    label: string;
+    icon: React.ComponentType<{ size?: number }>;
+  }> = [
+    { id: 'general', label: 'General', icon: Sliders },
+    { id: 'input', label: 'Numpad & Keys', icon: Keyboard },
+    { id: 'appearance', label: 'Themes & Look', icon: Palette },
+    { id: 'about', label: 'About', icon: Info },
+  ];
+
+  const visibleThemes =
+    themeFilter === 'all'
+      ? APP_THEMES
+      : APP_THEMES.filter((t) => t.category === themeFilter);
 
   return (
     <div className="flex-1 flex flex-col h-screen overflow-hidden bg-[#08090C] text-[#F4F6FA] select-none">
-      {/* Top Header */}
-      <header className="h-14 px-8 border-b border-[#1F2532] bg-[#0B0D12] flex items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-sm font-bold text-[#F4F6FA]">Settings</h1>
-          <span className="text-[11px] text-[#64748B]">Application, shortcut, and hardware preferences</span>
+      {/* Header */}
+      <header className="h-12 px-6 border-b border-[#1F2532] bg-[#0B0D12] flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3">
+          <WeightWave text="Settings" className="text-sm text-[#F4F6FA]" />
+          <span className="text-[11px] text-[#64748B] hidden sm:inline">
+            Shortcuts, USB numpad setup &amp; workspace themes
+          </span>
         </div>
 
         {saveNotice && (
@@ -151,517 +172,626 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         )}
       </header>
 
-      {/* Main Settings Body with Sub-Navigation */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Settings Navigation Sidebar */}
-        <div className="w-56 border-r border-[#1F2532] bg-[#0B0D12] p-3 space-y-1 shrink-0">
-          <button
-            onClick={() => setActiveSection('general')}
-            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
-              activeSection === 'general'
-                ? 'bg-[#182030] text-[#3B82F6] border border-[#2B3A54]'
-                : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#121620] border border-transparent'
-            }`}
-          >
-            <Sliders size={15} />
-            <span>General</span>
-          </button>
+        {/* Animated Sub-Navigation Sidebar */}
+        <aside className="w-52 border-r border-[#1F2532] bg-[#0B0D12] p-3 space-y-1 shrink-0">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveSection(item.id)}
+                className={`relative w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer z-10 transition-colors ${
+                  isActive
+                    ? 'text-[#3B82F6]'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="settings-nav-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-lg bg-[#182030] border border-[#2B3A54] -z-10"
+                  />
+                )}
+                <Icon size={15} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </aside>
 
-          <button
-            onClick={() => setActiveSection('input')}
-            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
-              activeSection === 'input'
-                ? 'bg-[#182030] text-[#3B82F6] border border-[#2B3A54]'
-                : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#121620] border border-transparent'
-            }`}
-          >
-            <Keyboard size={15} />
-            <span>Keyboard & Input</span>
-          </button>
-
-          <button
-            onClick={() => setActiveSection('appearance')}
-            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
-              activeSection === 'appearance'
-                ? 'bg-[#182030] text-[#3B82F6] border border-[#2B3A54]'
-                : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#121620] border border-transparent'
-            }`}
-          >
-            <Palette size={15} />
-            <span>Appearance</span>
-          </button>
-
-          <button
-            onClick={() => setActiveSection('about')}
-            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
-              activeSection === 'about'
-                ? 'bg-[#182030] text-[#3B82F6] border border-[#2B3A54]'
-                : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#121620] border border-transparent'
-            }`}
-          >
-            <Info size={15} />
-            <span>About</span>
-          </button>
-        </div>
-
-        {/* Content Pane */}
-        <div className="flex-1 overflow-y-auto p-8 max-w-3xl">
-          {/* GENERAL SETTINGS */}
-          {activeSection === 'general' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-base font-bold text-[#F8FAFC]">General Preferences</h2>
-                <p className="text-xs text-[#94A3B8]">Configure global activation, automatic profile switching, and app behavior.</p>
-              </div>
-
-              <div className="space-y-4">
-                {/* Global Deck Mode Hotkey Card */}
-                <div className="p-5 rounded-xl bg-[#111520] border border-[#202736] space-y-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Command size={16} className="text-[#3B82F6]" />
-                        <h3 className="text-sm font-bold text-[#F1F5F9]">Global Deck Mode Hotkey</h3>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                          isDeckMode 
-                            ? 'bg-[#3B82F6]/15 text-[#60A5FA] border-[#3B82F6]/30' 
-                            : 'bg-[#1E2533] text-[#94A3B8] border-[#2A3447]'
-                        }`}>
-                          Current State: {isDeckMode ? 'Deck Mode ON' : 'Normal Mode'}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#94A3B8] leading-relaxed">
-                        Activate or deactivate NumDeck from anywhere in Windows with a global system hotkey.
-                        When Deck Mode is disabled, your physical numpad behaves 100% normally.
-                      </p>
-                    </div>
-
-                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                      <input
-                        type="checkbox"
-                        checked={currentHotkey.enabled}
-                        onChange={(e) => updateSetting('global_hotkey', { ...currentHotkey, enabled: e.target.checked })}
-                        className="sr-only peer"
-                      />
-                      <div className="w-10 h-5 bg-[#1F2637] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#2563EB]"></div>
-                    </label>
-                  </div>
-
-                  <div className="flex items-center gap-3 pt-2">
-                    <div className="flex-1 px-3 py-2 bg-[#0C0F17] border border-[#1E2535] rounded-lg flex items-center justify-between">
-                      <span className="text-xs text-[#64748B] font-medium">Assigned Shortcut:</span>
-                      <span className="text-xs font-mono font-bold text-[#3B82F6] bg-[#162033] px-2.5 py-1 rounded border border-[#2B3A54]">
-                        {hotkeyDisplay}
-                      </span>
-                    </div>
-
-                    {recordingHotkey ? (
-                      <button
-                        onClick={() => setRecordingHotkey(false)}
-                        className="py-2 px-3.5 rounded-lg bg-[#EF4444] hover:bg-[#DC2626] text-white text-xs font-bold cursor-pointer shrink-0 animate-pulse"
-                      >
-                        Press any combo... (Cancel)
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => setRecordingHotkey(true)}
-                        disabled={!currentHotkey.enabled}
-                        className={`py-2 px-3.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
-                          currentHotkey.enabled
-                            ? 'bg-[#182030] hover:bg-[#222C42] border-[#2B3A54] text-[#E2E8F0]'
-                            : 'bg-[#121620] border-[#1E2535] text-[#475569] cursor-not-allowed'
-                        }`}
-                      >
-                        Record Shortcut
-                      </button>
-                    )}
-
-                    {onToggleDeckMode && (
-                      <button
-                        onClick={onToggleDeckMode}
-                        className={`py-2 px-3.5 rounded-lg text-xs font-bold border cursor-pointer shrink-0 transition-colors ${
-                          isDeckMode
-                            ? 'bg-[#1D4ED8] hover:bg-[#2563EB] text-white border-[#3B82F6]'
-                            : 'bg-[#131722] hover:bg-[#181E2C] text-[#CBD5E1] border-[#202736]'
-                        }`}
-                      >
-                        {isDeckMode ? 'Turn OFF' : 'Turn ON'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Automatic Profile Switching Card */}
-                <div className="p-5 rounded-xl bg-[#111520] border border-[#202736] space-y-3">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Zap size={16} className="text-[#EAB308]" />
-                        <h3 className="text-sm font-bold text-[#F1F5F9]">Automatic Profile Switching</h3>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EAB308]/10 text-[#EAB308] border border-[#EAB308]/30">
-                          Zero Polling (0.0% CPU)
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#94A3B8] leading-relaxed">
-                        Automatically switch your active profile whenever a configured target application (such as OBS Studio, VS Code, or Premiere Pro) comes into focus.
-                        Powered by event-driven Windows system hooks without polling.
-                      </p>
-                    </div>
-
-                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                      <input
-                        type="checkbox"
-                        checked={settings.auto_profile_switching ?? true}
-                        onChange={(e) => updateSetting('auto_profile_switching', e.target.checked)}
-                        className="sr-only peer"
-                      />
-                      <div className="w-10 h-5 bg-[#1F2637] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#2563EB]"></div>
-                    </label>
-                  </div>
-                </div>
-
-                {/* Triple-Escape Emergency Disarm Card */}
-                <div className="p-5 rounded-xl bg-[#111520] border border-[#202736] space-y-3">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <ShieldAlert size={16} className="text-[#EF4444]" />
-                        <h3 className="text-sm font-bold text-[#F1F5F9]">Emergency Disarm (Triple-Escape)</h3>
-                      </div>
-                      <p className="text-xs text-[#94A3B8] leading-relaxed">
-                        If you ever find yourself stuck or need immediate physical numpad restoration, press <strong className="text-white">Escape 3 times</strong> rapidly.
-                        Deck Mode is instantly disarmed and normal keyboard operation is restored.
-                      </p>
-                    </div>
-
-                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                      <input
-                        type="checkbox"
-                        checked={settings.emergency_shortcut_enabled}
-                        onChange={(e) => updateSetting('emergency_shortcut_enabled', e.target.checked)}
-                        className="sr-only peer"
-                      />
-                      <div className="w-10 h-5 bg-[#1F2637] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#2563EB]"></div>
-                    </label>
-                  </div>
-
-                  {onTestEmergencyDisarm && (
-                    <div className="pt-1 flex items-center justify-between border-t border-[#1E2535]">
-                      <span className="text-[11px] text-[#64748B]">Verify disarm reliability</span>
-                      <button
-                        onClick={onTestEmergencyDisarm}
-                        className="py-1 px-3 rounded-md bg-[#EF4444]/15 hover:bg-[#EF4444]/25 text-[#F87171] border border-[#EF4444]/30 text-xs font-semibold cursor-pointer transition-colors"
-                      >
-                        Trigger Test Disarm
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Run on Startup */}
-                <div className="p-4 rounded-xl bg-[#111520] border border-[#202736] flex items-center justify-between">
-                  <div className="space-y-0.5 max-w-md">
-                    <span className="text-xs font-bold text-[#F1F5F9] block">Start with Windows</span>
-                    <span className="text-xs text-[#94A3B8] block">
-                      Automatically launch NumDeck in the background when your computer boots up.
-                    </span>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={settings.run_at_startup}
-                      onChange={(e) => updateSetting('run_at_startup', e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-10 h-5 bg-[#1F2637] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#2563EB]"></div>
-                  </label>
-                </div>
-
-                {/* Minimize to Tray */}
-                <div className="p-4 rounded-xl bg-[#111520] border border-[#202736] flex items-center justify-between">
-                  <div className="space-y-0.5 max-w-md">
-                    <span className="text-xs font-bold text-[#F1F5F9] block">Minimize to System Tray</span>
-                    <span className="text-xs text-[#94A3B8] block">
-                      Keep NumDeck running in the Windows notification tray when closing the window.
-                    </span>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={settings.minimize_to_tray}
-                      onChange={(e) => updateSetting('minimize_to_tray', e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-10 h-5 bg-[#1F2637] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#2563EB]"></div>
-                  </label>
-                </div>
-
-                {/* Sound Feedback */}
-                <div className="p-4 rounded-xl bg-[#111520] border border-[#202736] flex items-center justify-between">
-                  <div className="space-y-0.5 max-w-md">
-                    <span className="text-xs font-bold text-[#F1F5F9] block">Audio Feedback on Key Press</span>
-                    <span className="text-xs text-[#94A3B8] block">
-                      Play a subtle click sound whenever an action is triggered on your keypad.
-                    </span>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={settings.sound_feedback}
-                      onChange={(e) => updateSetting('sound_feedback', e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-10 h-5 bg-[#1F2637] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#2563EB]"></div>
-                  </label>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* KEYBOARD & INPUT SETTINGS */}
-          {activeSection === 'input' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-base font-bold text-[#F8FAFC]">Keyboard & Input</h2>
-                <p className="text-xs text-[#94A3B8]">Manage physical device isolation, USB numpad detection, and hardware calibration.</p>
-              </div>
-
-              {/* Status Banner */}
-              <div className="p-4 rounded-xl bg-[#111520] border border-[#202736] space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#F1F5F9]">Hardware Connection Status</span>
-                  <span className={`flex items-center gap-1.5 text-xs font-semibold ${
-                    isIsolated && !isTargetConnected ? 'text-[#F59E0B]' : 'text-[#10B981]'
-                  }`}>
-                    <CheckCircle2 size={13} />
-                    {isIsolated 
-                      ? (isTargetConnected ? 'Target Numpad Connected' : 'Target Numpad Disconnected (Pass-through active)') 
-                      : 'All Keyboards Active'}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 rounded-lg bg-[#0C0F17] border border-[#1E2535]">
-                    <span className="text-[#64748B] block text-[11px] mb-1">Physical NumLock</span>
-                    <span className="font-bold text-[#F1F5F9] flex items-center gap-1.5">
-                      <span className={`w-2 h-2 rounded-full ${numLockOn ? 'bg-[#10B981]' : 'bg-[#F59E0B]'}`} />
-                      {numLockOn ? 'NumLock ON' : 'NumLock OFF'}
-                    </span>
-                  </div>
-                  <div className="p-3 rounded-lg bg-[#0C0F17] border border-[#1E2535]">
-                    <span className="text-[#64748B] block text-[11px] mb-1">Keypad Layout</span>
-                    <span className="font-bold text-[#F1F5F9]">
-                      {isCalibratedCustom ? 'Custom Calibrated' : 'Standard Factory Defaults'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Target Keyboard Filter (Device Isolation) */}
-              <div className="p-5 rounded-xl bg-[#111520] border border-[#202736] space-y-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-[#F1F5F9]">Target Keyboard (Device Isolation)</h3>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                        isIsolated
-                          ? (isTargetConnected ? 'bg-[#3B82F6]/10 text-[#3B82F6] border-[#3B82F6]/30' : 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30')
-                          : 'bg-[#1E2533] text-[#94A3B8] border-[#2A3447]'
-                      }`}>
-                        {isIsolated ? `${activeDeviceName} (${isTargetConnected ? 'Connected' : 'Unplugged'})` : 'All Keyboards'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#94A3B8] leading-relaxed">
-                      Choose which physical keyboard NumDeck intercepts. If you use a separate USB numeric keypad, select it here.
-                      Your laptop's built-in keyboard will type 100% normally and will never be hijacked. If your USB numpad is unplugged,
-                      pass-through is automatically maintained.
-                    </p>
-                  </div>
-
-                  {onRefreshKeyboards && (
-                    <button
-                      onClick={onRefreshKeyboards}
-                      className="p-2 rounded-lg bg-[#182030] hover:bg-[#202B40] border border-[#2B3A54] text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer shrink-0 transition-colors"
-                      title="Rescan connected keyboards"
-                    >
-                      <RefreshCw size={14} />
-                    </button>
-                  )}
-                </div>
-
-                <div className="space-y-3 pt-1">
-                  <div className="flex items-center gap-3">
-                    <div className="flex-1 relative">
-                      <select
-                        value={settings.target_keyboard_device || 'all'}
-                        onChange={(e) => updateSetting('target_keyboard_device', e.target.value === 'all' ? undefined : e.target.value)}
-                        className="w-full bg-[#0C0F17] hover:bg-[#131722] border border-[#2B3A54] focus:border-[#3B82F6] rounded-lg px-3 py-2 text-xs font-semibold text-[#F1F5F9] cursor-pointer focus:outline-none transition-colors"
-                      >
-                        <option value="all">All Keyboards (Default — Any connected keypad)</option>
-                        {connectedKeyboards.map((kb) => (
-                          <option key={kb.id} value={kb.id}>
-                            {kb.name} {kb.is_internal ? '— Laptop Keyboard' : '— External USB'}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {isDetectingKeyboard ? (
-                      <button
-                        onClick={onStopDetectingKeyboard}
-                        className="py-2 px-3.5 rounded-lg bg-[#EF4444] hover:bg-[#DC2626] text-white text-xs font-bold cursor-pointer shrink-0 animate-pulse flex items-center gap-1.5"
-                      >
-                        <Radio size={13} className="animate-spin" />
-                        <span>Tap any key on numpad... (Cancel)</span>
-                      </button>
-                    ) : (
-                      <button
-                        onClick={onStartDetectingKeyboard}
-                        className="py-2 px-3.5 rounded-lg bg-[#1D4ED8] hover:bg-[#2563EB] border border-[#3B82F6] text-white text-xs font-bold cursor-pointer shrink-0 flex items-center gap-1.5 transition-colors"
-                        title="Press any key on your numpad to detect and select it"
-                      >
-                        <Crosshair size={13} />
-                        <span>Detect Keypad</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Connected devices summary */}
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <span className="text-[11px] text-[#64748B] font-medium">Connected hardware:</span>
-                    {connectedKeyboards.length === 0 ? (
-                      <span className="text-[11px] text-[#94A3B8] italic">Scanning USB ports...</span>
-                    ) : (
-                      connectedKeyboards.map((kb) => {
-                        const isSelected = settings.target_keyboard_device === kb.id;
-                        return (
-                          <button
-                            key={kb.id}
-                            onClick={() => updateSetting('target_keyboard_device', isSelected ? undefined : kb.id)}
-                            className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border cursor-pointer transition-all ${
-                              isSelected
-                                ? 'bg-[#3B82F6]/20 border-[#3B82F6] text-[#60A5FA]'
-                                : 'bg-[#0C0F17] border-[#1E2535] text-[#94A3B8] hover:border-[#2B3A54] hover:text-[#F1F5F9]'
-                            }`}
-                          >
-                            {kb.is_internal ? <Laptop size={11} /> : <Usb size={11} />}
-                            <span>{kb.name}</span>
-                            {isSelected && <Check size={11} className="text-[#3B82F6] ml-0.5" />}
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Calibration Controls */}
-              <div className="p-5 rounded-xl bg-[#111520] border border-[#202736] space-y-4">
-                <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-[#F1F5F9]">Keypad Hardware Calibration</h3>
-                  <p className="text-xs text-[#94A3B8] leading-relaxed">
-                    Calibration is optional. Standard numeric keypads and laptop numpads work automatically out of the box. 
-                    If you use an uncommon or non-standard external keypad, run calibration to bind its physical keys.
+        {/* Settings Content Pane */}
+        <div className="flex-1 overflow-y-auto p-6">
+          <div className="max-w-3xl space-y-6">
+            {/* ── GENERAL SETTINGS ───────────────────────────────────── */}
+            {activeSection === 'general' && (
+              <div className="space-y-5">
+                <div>
+                  <h2 className="text-base font-bold text-[#F8FAFC]">General Settings</h2>
+                  <p className="text-xs text-[#94A3B8]">
+                    Control shortcuts, automatic switching, and startup behavior.
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3 pt-1">
-                  <button
-                    onClick={onOpenCalibration}
-                    className="py-2 px-4 rounded-lg bg-[#2563EB] hover:bg-[#3B82F6] text-white text-xs font-bold cursor-pointer shadow-sm"
-                  >
-                    Start Keypad Calibration
-                  </button>
-                  <button
-                    onClick={onResetCalibration}
-                    className="py-2 px-4 rounded-lg bg-[#182030] hover:bg-[#202B40] border border-[#2B3A54] text-[#E2E8F0] text-xs font-semibold cursor-pointer flex items-center gap-1.5"
-                  >
-                    <RotateCcw size={13} />
-                    <span>Reset to Factory Defaults</span>
-                  </button>
+                {/* Group 1: Shortcuts & Modes */}
+                <div className="rounded-2xl bg-[#111520] border border-[#202736] divide-y divide-[#1E2535] overflow-hidden">
+                  {/* Global Deck Shortcut */}
+                  <div className="p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-start gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-[#182030] border border-[#2B3A54] flex items-center justify-center text-[#3B82F6] shrink-0 mt-0.5">
+                          <Command size={15} />
+                        </div>
+                        <div>
+                          <h3 className="text-xs font-bold text-[#F1F5F9]">
+                            Deck Mode Shortcut
+                          </h3>
+                          <p className="text-[11px] text-[#94A3B8]">
+                            Turn Deck Mode on or off from anywhere in Windows.
+                          </p>
+                        </div>
+                      </div>
+                      <ToggleSwitch
+                        checked={currentHotkey.enabled}
+                        onChange={(enabled) =>
+                          updateSetting('global_hotkey', { ...currentHotkey, enabled })
+                        }
+                        ariaLabel="Enable Global Shortcut"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 pl-11">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {hotkeyKeys.map((k, idx) => (
+                          <React.Fragment key={`${k}-${idx}`}>
+                            <kbd className="px-2 py-1 rounded-md bg-[#0C0F17] border border-[#252C39] text-[11px] font-mono font-bold text-[#3B82F6]">
+                              {k}
+                            </kbd>
+                            {idx < hotkeyKeys.length - 1 && (
+                              <span className="text-[10px] text-[#64748B]">+</span>
+                            )}
+                          </React.Fragment>
+                        ))}
+                      </div>
+
+                      {recordingHotkey ? (
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => setRecordingHotkey(false)}
+                          className="animate-pulse"
+                        >
+                          Press shortcut... (Cancel)
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={!currentHotkey.enabled}
+                          onClick={() => setRecordingHotkey(true)}
+                        >
+                          Change Shortcut
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Auto Switch by App */}
+                  <div className="p-4 flex items-center justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-[#182030] border border-[#2B3A54] flex items-center justify-center text-[#EAB308] shrink-0 mt-0.5">
+                        <Zap size={15} />
+                      </div>
+                      <div>
+                        <h3 className="text-xs font-bold text-[#F1F5F9]">
+                          Switch Profiles Automatically
+                        </h3>
+                        <p className="text-[11px] text-[#94A3B8]">
+                          Automatically load matching keys when you open apps like OBS, VS Code, or Excel.
+                        </p>
+                      </div>
+                    </div>
+                    <ToggleSwitch
+                      checked={settings.auto_profile_switching ?? true}
+                      onChange={(enabled) =>
+                        updateSetting('auto_profile_switching', enabled)
+                      }
+                      ariaLabel="Switch Profiles Automatically"
+                    />
+                  </div>
+
+                  {/* Emergency Off */}
+                  <div className="p-4 flex items-center justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-[#182030] border border-[#2B3A54] flex items-center justify-center text-[#EF4444] shrink-0 mt-0.5">
+                        <ShieldAlert size={15} />
+                      </div>
+                      <div>
+                        <h3 className="text-xs font-bold text-[#F1F5F9]">
+                          Quick Safety Reset (Esc × 3)
+                        </h3>
+                        <p className="text-[11px] text-[#94A3B8]">
+                          Press Escape 3 times quickly anytime to switch back to normal numbers.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      {onTestEmergencyDisarm && (
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={onTestEmergencyDisarm}
+                        >
+                          Test Reset
+                        </Button>
+                      )}
+                      <ToggleSwitch
+                        checked={settings.emergency_shortcut_enabled}
+                        onChange={(enabled) =>
+                          updateSetting('emergency_shortcut_enabled', enabled)
+                        }
+                        ariaLabel="Enable Emergency Reset"
+                        accentColor="#65C991"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Group 2: App & Audio */}
+                <div className="rounded-2xl bg-[#111520] border border-[#202736] divide-y divide-[#1E2535] overflow-hidden">
+                  <div className="p-4 flex items-center justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-[#182030] border border-[#2B3A54] flex items-center justify-center text-[#60A5FA] shrink-0">
+                        <Monitor size={15} />
+                      </div>
+                      <div>
+                        <h3 className="text-xs font-bold text-[#F1F5F9]">Open When PC Starts</h3>
+                        <p className="text-[11px] text-[#94A3B8]">
+                          Start NumDeck quietly in the background on Windows sign-in.
+                        </p>
+                      </div>
+                    </div>
+                    <ToggleSwitch
+                      checked={settings.run_at_startup}
+                      onChange={(enabled) => updateSetting('run_at_startup', enabled)}
+                      ariaLabel="Open When PC Starts"
+                    />
+                  </div>
+
+                  <div className="p-4 flex items-center justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-[#182030] border border-[#2B3A54] flex items-center justify-center text-[#94A3B8] shrink-0">
+                        <Sliders size={15} />
+                      </div>
+                      <div>
+                        <h3 className="text-xs font-bold text-[#F1F5F9]">
+                          Keep Running in System Tray
+                        </h3>
+                        <p className="text-[11px] text-[#94A3B8]">
+                          Closing this window hides NumDeck to the taskbar tray instead of quitting.
+                        </p>
+                      </div>
+                    </div>
+                    <ToggleSwitch
+                      checked={settings.minimize_to_tray}
+                      onChange={(enabled) => updateSetting('minimize_to_tray', enabled)}
+                      ariaLabel="Keep Running in System Tray"
+                    />
+                  </div>
+
+                  <div className="p-4 flex items-center justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-[#182030] border border-[#2B3A54] flex items-center justify-center text-[#10B981] shrink-0">
+                        <Volume2 size={15} />
+                      </div>
+                      <div>
+                        <h3 className="text-xs font-bold text-[#F1F5F9]">
+                          Key Press Click Sound
+                        </h3>
+                        <p className="text-[11px] text-[#94A3B8]">
+                          Play a subtle click sound whenever you trigger a key.
+                        </p>
+                      </div>
+                    </div>
+                    <ToggleSwitch
+                      checked={settings.sound_feedback}
+                      onChange={(enabled) => updateSetting('sound_feedback', enabled)}
+                      ariaLabel="Key Press Click Sound"
+                      accentColor="#65C991"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* APPEARANCE SETTINGS */}
-          {activeSection === 'appearance' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-base font-bold text-[#F8FAFC]">Appearance</h2>
-                <p className="text-xs text-[#94A3B8]">Customize the visual style of your Deck workspace.</p>
-              </div>
-
-              <div className="space-y-3">
-                <div className="p-4 rounded-xl bg-[#111520] border border-[#202736] flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <span className="text-xs font-bold text-[#F1F5F9] block">Interface Theme</span>
-                    <span className="text-xs text-[#94A3B8] block">Dark Slate (Elgato Stream Deck style)</span>
-                  </div>
-                  <span className="px-2.5 py-1 rounded bg-[#182030] text-[#3B82F6] border border-[#2B3A54] text-xs font-semibold">
-                    Dark Mode (Active)
-                  </span>
+            {/* ── NUMPAD & KEYS SETTINGS (Clean, Plain English, Zero Clutter) ── */}
+            {activeSection === 'input' && (
+              <div className="space-y-5">
+                <div>
+                  <h2 className="text-base font-bold text-[#F8FAFC]">Numpad &amp; Keys</h2>
+                  <p className="text-xs text-[#94A3B8]">
+                    Pick which USB numpad NumDeck listens to and check key setup.
+                  </p>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#111520] border border-[#202736] flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <span className="text-xs font-bold text-[#F1F5F9] block">Key Pad Display Proportions</span>
-                    <span className="text-xs text-[#94A3B8] block">Proportional numpad layout with tall Enter and Add keys.</span>
+                {/* Simple 2-Tile Status Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-4 rounded-xl bg-[#111520] border border-[#202736] flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] text-[#64748B] block">Active Numpad</span>
+                      <span className="text-xs font-bold text-[#F1F5F9] block mt-0.5">
+                        {selectedDeviceId === 'all'
+                          ? 'Any Connected Keypad'
+                          : activeDevice?.name || 'Selected USB Keypad'}
+                      </span>
+                    </div>
+                    <span
+                      className={`w-2.5 h-2.5 rounded-full ${
+                        selectedDeviceId !== 'all' && !isTargetConnected
+                          ? 'bg-[#F59E0B]'
+                          : 'bg-[#10B981]'
+                      }`}
+                    />
                   </div>
-                  <span className="px-2.5 py-1 rounded bg-[#182030] text-[#3B82F6] border border-[#2B3A54] text-xs font-semibold">
-                    Proportional (Active)
-                  </span>
+
+                  <div className="p-4 rounded-xl bg-[#111520] border border-[#202736] flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] text-[#64748B] block">NumLock Key</span>
+                      <span className="text-xs font-bold text-[#F1F5F9] block mt-0.5">
+                        {numLockOn ? 'Turned On' : 'Turned Off'}
+                      </span>
+                    </div>
+                    <span
+                      className={`w-2.5 h-2.5 rounded-full ${
+                        numLockOn ? 'bg-[#10B981]' : 'bg-[#F59E0B]'
+                      }`}
+                    />
+                  </div>
                 </div>
-              </div>
-            </div>
-          )}
 
-          {/* ABOUT SETTINGS */}
-          {activeSection === 'about' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-base font-bold text-[#F8FAFC]">About NumDeck</h2>
-                <p className="text-xs text-[#94A3B8]">Application information, security auditing, and credits.</p>
-              </div>
+                {/* Clean Numpad Selector List (Zero dropdown + chip duplication) */}
+                <div className="p-5 rounded-2xl bg-[#111520] border border-[#202736] space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-xs font-bold text-[#F1F5F9]">
+                        Choose Which Numpad to Use
+                      </h3>
+                      <p className="text-[11px] text-[#94A3B8] mt-0.5">
+                        Pick your separate USB numpad so your laptop keyboard always types normal numbers.
+                      </p>
+                    </div>
 
-              {/* Application Details Card */}
-              <div className="p-6 rounded-2xl bg-[#111520] border border-[#202736] space-y-4">
-                <div className="flex items-center gap-3 pb-3 border-b border-[#1E2535]">
-                  <div className="w-10 h-10 rounded-xl bg-[#182030] border border-[#2B3A54] flex items-center justify-center text-[#3B82F6]">
-                    <Keyboard size={22} strokeWidth={2.5} />
+                    <div className="flex items-center gap-2 shrink-0">
+                      {onRefreshKeyboards && (
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={onRefreshKeyboards}
+                          title="Refresh connected keypads"
+                        >
+                          <RefreshCw size={14} />
+                        </Button>
+                      )}
+
+                      {isDetectingKeyboard ? (
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={onStopDetectingKeyboard}
+                          className="animate-pulse gap-1.5"
+                        >
+                          <Radio size={13} className="animate-spin" />
+                          <span>Press any key on numpad...</span>
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          onClick={onStartDetectingKeyboard}
+                          className="gap-1.5"
+                        >
+                          <Crosshair size={13} />
+                          <span>Detect Keypad</span>
+                        </Button>
+                      )}
+                    </div>
                   </div>
+
+                  {/* Radio Device Rows */}
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => updateSetting('target_keyboard_device', undefined)}
+                      className={`w-full p-3 rounded-xl border flex items-center justify-between text-left transition-colors cursor-pointer ${
+                        selectedDeviceId === 'all'
+                          ? 'bg-[#182030] border-[#3B82F6] text-[#F8FAFC]'
+                          : 'bg-[#0C0F17] border-[#1E2535] text-[#CBD5E1] hover:border-[#2B3A54]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <Keyboard size={15} className="text-[#3B82F6]" />
+                        <div>
+                          <span className="text-xs font-bold block">All Keyboards</span>
+                          <span className="text-[11px] text-[#64748B] block">
+                            Works with any built-in or external numpad automatically
+                          </span>
+                        </div>
+                      </div>
+                      {selectedDeviceId === 'all' && <Check size={15} className="text-[#3B82F6]" />}
+                    </button>
+
+                    {connectedKeyboards.map((kb) => {
+                      const active = selectedDeviceId === kb.id;
+                      return (
+                        <button
+                          key={kb.id}
+                          type="button"
+                          onClick={() => updateSetting('target_keyboard_device', kb.id)}
+                          className={`w-full p-3 rounded-xl border flex items-center justify-between text-left transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#182030] border-[#3B82F6] text-[#F8FAFC]'
+                              : 'bg-[#0C0F17] border-[#1E2535] text-[#CBD5E1] hover:border-[#2B3A54]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            {kb.is_internal ? (
+                              <Laptop size={15} className="text-[#94A3B8] shrink-0" />
+                            ) : (
+                              <Usb size={15} className="text-[#10B981] shrink-0" />
+                            )}
+                            <div className="min-w-0">
+                              <span className="text-xs font-bold block truncate">{kb.name}</span>
+                              <span className="text-[11px] text-[#64748B] block">
+                                {kb.is_internal ? 'Built-in Laptop Keyboard' : 'External USB Keypad'}
+                              </span>
+                            </div>
+                          </div>
+                          {active && <Check size={15} className="text-[#3B82F6] shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Simple Key Calibration Card */}
+                <div className="p-5 rounded-2xl bg-[#111520] border border-[#202736] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <h3 className="text-base font-bold text-[#F8FAFC]">NumDeck 3.0</h3>
-                    <span className="text-xs text-[#3B82F6] font-semibold">Smart HUD, Virtual GoXLR &amp; Phone Link</span>
+                    <h3 className="text-xs font-bold text-[#F1F5F9]">
+                      Key Position Setup {isCalibratedCustom ? '(Custom Saved)' : ''}
+                    </h3>
+                    <p className="text-[11px] text-[#94A3B8] mt-0.5 max-w-md">
+                      Only needed if pressing a button triggers the wrong key. Standard USB keypads work out of the box.
+                    </p>
                   </div>
-                </div>
 
-                <p className="text-xs text-[#94A3B8] leading-relaxed">
-                  NumDeck transforms any ordinary physical numeric keypad into a customizable Stream Deck-style control surface.
-                  Featuring a floating Smart HUD overlay, Virtual GoXLR per-app Core Audio mixer, NumDeck Link mobile second-screen companion,
-                  Global Hotkeys, Two-Layer secondary keypads, Zero-Polling Profile Switching, and dedicated USB device isolation.
-                </p>
-
-                <div className="grid grid-cols-2 gap-3 text-xs pt-1">
-                  <div className="p-3 rounded-lg bg-[#0C0F17] border border-[#1E2535]">
-                    <span className="text-[#64748B] block text-[11px] mb-0.5">Platform</span>
-                    <span className="font-bold text-[#F1F5F9]">Windows 10 / 11 (x64)</span>
-                  </div>
-                  <div className="p-3 rounded-lg bg-[#0C0F17] border border-[#1E2535]">
-                    <span className="text-[#64748B] block text-[11px] mb-0.5">Security & Compliance</span>
-                    <span className="font-bold text-[#10B981]">Native Win32 APIs (Zero PowerShell Spawning)</span>
-                  </div>
-                </div>
-
-                {/* Tasteful Creator Credit */}
-                <div className="pt-4 border-t border-[#1E2535] flex items-center justify-between">
-                  <span className="text-xs text-[#64748B]">Created for everyday desktop productivity</span>
-                  <div className="px-3 py-1 rounded-lg bg-[#182030] border border-[#2B3A54] text-xs font-semibold text-[#F1F5F9]">
-                    Made by Naveen
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button size="sm" onClick={onOpenCalibration}>
+                      Start Setup
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={onResetCalibration}
+                      className="gap-1.5"
+                    >
+                      <RotateCcw size={12} />
+                      <span>Reset</span>
+                    </Button>
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+
+            {/* ── APPEARANCE & THEMES (Dark Modes + Pastels) ────────── */}
+            {activeSection === 'appearance' && (
+              <div className="space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-bold text-[#F8FAFC]">Themes &amp; Look</h2>
+                    <p className="text-xs text-[#94A3B8]">
+                      Choose between deep dark themes, dark pastels, and soft light pastels.
+                    </p>
+                  </div>
+
+                  <div className="w-full sm:w-80">
+                    <SegmentedControl<ThemeFilter>
+                      size="sm"
+                      ariaLabel="Filter themes"
+                      value={themeFilter}
+                      onChange={setThemeFilter}
+                      options={[
+                        { value: 'all', label: 'All' },
+                        { value: 'dark', label: 'Dark' },
+                        { value: 'dark-pastel', label: 'Dark Pastel' },
+                        { value: 'pastel', label: 'Soft Pastel' },
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                {/* Live Theme Gallery */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {visibleThemes.map((theme) => {
+                    const selected = activeThemeId === theme.id;
+                    const categoryLabel =
+                      theme.category === 'dark'
+                        ? 'Dark'
+                        : theme.category === 'dark-pastel'
+                        ? 'Dark Pastel'
+                        : 'Soft Pastel';
+                    return (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        onClick={() => updateSetting('theme_id', theme.id)}
+                        className={`p-3 rounded-2xl border text-left transition-all cursor-pointer space-y-2.5 ${
+                          selected
+                            ? 'bg-[#182030] border-[#3B82F6] ring-1 ring-[#3B82F6]/40'
+                            : 'bg-[#111520] border-[#202736] hover:border-[#34425E]'
+                        }`}
+                      >
+                        {/* Live Mini Workspace Preview */}
+                        <div
+                          className="h-16 rounded-xl p-1.5 flex gap-1.5 border overflow-hidden"
+                          style={{
+                            backgroundColor: theme.vars.bg,
+                            borderColor: theme.vars.borderStrong,
+                          }}
+                        >
+                          <div
+                            className="w-7 rounded-lg p-1 flex flex-col justify-between"
+                            style={{ backgroundColor: theme.vars.sidebar }}
+                          >
+                            <div className="space-y-1">
+                              <span
+                                className="block h-1.5 w-full rounded-sm"
+                                style={{ backgroundColor: theme.vars.accent }}
+                              />
+                              <span
+                                className="block h-1 w-4/5 rounded-sm opacity-45"
+                                style={{ backgroundColor: theme.vars.textMuted }}
+                              />
+                            </div>
+                            <span
+                              className="block h-2 w-full rounded"
+                              style={{ backgroundColor: theme.vars.accent }}
+                            />
+                          </div>
+
+                          <div
+                            className="flex-1 rounded-lg p-1.5 grid grid-cols-4 gap-1"
+                            style={{ backgroundColor: theme.vars.surface }}
+                          >
+                            {Array.from({ length: 8 }).map((_, idx) => (
+                              <span
+                                key={idx}
+                                className="rounded"
+                                style={{
+                                  backgroundColor:
+                                    idx === 0 ? theme.vars.accent : theme.vars.keycap,
+                                  border: `1px solid ${theme.vars.keycapBorder}`,
+                                }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-bold text-[#F1F5F9] truncate">
+                                {theme.name}
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-[#64748B] block">
+                              {categoryLabel}
+                            </span>
+                          </div>
+
+                          {selected ? (
+                            <span className="w-5 h-5 rounded-full bg-[#3B82F6] text-white flex items-center justify-center shrink-0">
+                              <Check size={12} />
+                            </span>
+                          ) : (
+                            <div className="flex items-center -space-x-1 pt-0.5 shrink-0">
+                              {theme.swatches.map((hex, i) => (
+                                <span
+                                  key={i}
+                                  className="w-3 h-3 rounded-full border border-black/30"
+                                  style={{ backgroundColor: hex }}
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Key Tile Sizing Control */}
+                <div className="p-4 rounded-2xl bg-[#111520] border border-[#202736] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-xs font-bold text-[#F1F5F9]">Keypad Button Size</h3>
+                    <p className="text-[11px] text-[#94A3B8] mt-0.5">
+                      Choose Comfortable spacing or Compact keys to save extra space.
+                    </p>
+                  </div>
+
+                  <div className="w-full sm:w-56 shrink-0">
+                    <SegmentedControl<'cozy' | 'compact'>
+                      size="sm"
+                      ariaLabel="Keypad Button Size"
+                      value={keypadDensity}
+                      onChange={(density) => updateSetting('keypad_density', density)}
+                      options={[
+                        { value: 'cozy', label: 'Comfortable' },
+                        { value: 'compact', label: 'Compact' },
+                      ]}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ── ABOUT ─────────────────────────────────────────────── */}
+            {activeSection === 'about' && (
+              <div className="space-y-5">
+                <div>
+                  <h2 className="text-base font-bold text-[#F8FAFC]">About NumDeck</h2>
+                  <p className="text-xs text-[#94A3B8]">
+                    Version info, architecture, and credits.
+                  </p>
+                </div>
+
+                <div className="p-6 rounded-2xl bg-[#111520] border border-[#202736] space-y-4">
+                  <div className="flex items-center justify-between gap-4 pb-4 border-b border-[#1E2535]">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#182030] border border-[#2B3A54] flex items-center justify-center text-[#3B82F6]">
+                        <Keyboard size={21} strokeWidth={2.5} />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-bold text-[#F8FAFC]">NumDeck 3.1.0</h3>
+                        <span className="text-xs text-[#3B82F6] font-semibold">
+                          Studio UI Overhaul • Themes, Smart HUD &amp; GoXLR Mixer
+                        </span>
+                      </div>
+                    </div>
+
+                    <LoadingSuccessButton
+                      idleLabel="Copy Info"
+                      successLabel="Copied"
+                      idleWidth={102}
+                      successWidth={94}
+                      onAction={async () => {
+                        await navigator.clipboard.writeText(
+                          `NumDeck v3.1.0 | Theme: ${activeThemeId} | Keyboards: ${connectedKeyboards.length}`
+                        );
+                      }}
+                    />
+                  </div>
+
+                  <p className="text-xs text-[#94A3B8] leading-relaxed">
+                    NumDeck turns any standard numeric keypad into a fast Stream Deck-style macro controller with Smart HUD overlay, per-app GoXLR audio controls, two key layers, USB device separation, and Phone Link display over Wi-Fi.
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-3 text-xs pt-1">
+                    <div className="p-3 rounded-lg bg-[#0C0F17] border border-[#1E2535]">
+                      <span className="text-[#64748B] block text-[11px] mb-0.5">Engine</span>
+                      <span className="font-bold text-[#F1F5F9]">Native Windows &amp; Linux Hooks</span>
+                    </div>
+                    <div className="p-3 rounded-lg bg-[#0C0F17] border border-[#1E2535]">
+                      <span className="text-[#64748B] block text-[11px] mb-0.5">Creator</span>
+                      <span className="font-bold text-[#10B981]">Made by Naveen</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

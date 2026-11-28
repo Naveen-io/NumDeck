@@ -1,16 +1,16 @@
-import React from 'react';
-import { Profile, KeyboardDeviceInfo, GlobalHotkeyConfig, HudMode } from '../types';
-import { 
-  ChevronDown, 
-  Folder, 
-  ArrowLeft, 
-  Power,
-  CheckCircle2,
-  SlidersHorizontal,
-  Keyboard,
-  Monitor,
-  Smartphone
-} from 'lucide-react';
+import React, { useMemo } from 'react';
+import { Profile, KeyboardDeviceInfo, NUMPAD_KEYS_LAYOUT, KeyAssignment } from '../types';
+import { Folder, ArrowLeft, AlertTriangle, BarChart3, Activity, Keyboard, CheckCircle2 } from 'lucide-react';
+import { DynamicMenu } from './motion/DynamicMenu';
+import CommandButton, { type CommandResult } from './motion/CommandButton';
+import { RubberDock, type RubberDockTab } from './motion/RubberDock';
+
+interface TriggerLogEntry {
+  id: string;
+  keyId: string;
+  label: string;
+  time: string;
+}
 
 interface TopBarProps {
   profiles: Profile[];
@@ -19,22 +19,17 @@ interface TopBarProps {
   onManageProfiles?: () => void;
   activeFolderId?: string;
   onNavigateBack: () => void;
-  isDeckMode: boolean;
-  onToggleDeckMode: () => void;
-  numLockOn: boolean;
-  isCalibrated: boolean;
-  onOpenCalibration: () => void;
   targetKeyboardDevice?: string;
   connectedKeyboards?: KeyboardDeviceInfo[];
-  activeLayer?: number;
-  onSwitchLayer?: (layer: number) => void;
-  globalHotkey?: GlobalHotkeyConfig;
-  onOpenSettings?: () => void;
   isTargetConnected?: boolean;
-  hudMode?: HudMode;
-  linkRunning?: boolean;
-  linkClients?: number;
-  onOpenHudAndLink?: () => void;
+  onJumpToKey?: (keyId: string, layer: number) => void;
+  assignments?: Record<string, KeyAssignment>;
+  layerAAssignments?: Record<string, KeyAssignment>;
+  layerBAssignments?: Record<string, KeyAssignment>;
+  recentTriggers?: TriggerLogEntry[];
+  numLockOn?: boolean;
+  isCalibrated?: boolean;
+  onOpenCalibration?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -44,105 +39,236 @@ export const TopBar: React.FC<TopBarProps> = ({
   onManageProfiles,
   activeFolderId,
   onNavigateBack,
-  isDeckMode,
-  onToggleDeckMode,
-  numLockOn,
-  isCalibrated,
-  onOpenCalibration,
   targetKeyboardDevice,
   connectedKeyboards,
-  activeLayer = 0,
-  onSwitchLayer,
-  globalHotkey,
-  onOpenSettings,
   isTargetConnected = true,
-  hudMode = 'Peek',
-  linkRunning = false,
-  linkClients = 0,
-  onOpenHudAndLink,
+  onJumpToKey,
+  assignments = {},
+  layerAAssignments = {},
+  layerBAssignments = {},
+  recentTriggers = [],
+  numLockOn = true,
+  isCalibrated = true,
+  onOpenCalibration,
 }) => {
   const currentProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0];
-  const currentFolder = activeFolderId && currentProfile
-    ? currentProfile.folders?.find((f) => f.id === activeFolderId)
-    : undefined;
+  const currentFolder =
+    activeFolderId && currentProfile
+      ? currentProfile.folders?.find((f) => f.id === activeFolderId)
+      : undefined;
 
   const activeDevice = connectedKeyboards?.find((k) => k.id === targetKeyboardDevice);
-  const activeDeviceName = activeDevice ? activeDevice.name : (targetKeyboardDevice || 'All Keyboards');
-  const isIsolated = targetKeyboardDevice && targetKeyboardDevice !== 'all';
+  const activeDeviceName = activeDevice ? activeDevice.name : targetKeyboardDevice || '';
+  const isDisconnectedWarning =
+    Boolean(targetKeyboardDevice && targetKeyboardDevice !== 'all' && !isTargetConnected);
+
+  const configuredCount = Object.values(assignments).filter((a) => !!a.action).length;
+  const layerACount = Object.values(layerAAssignments).filter((a) => !!a.action).length;
+  const layerBCount = Object.values(layerBAssignments).filter((a) => !!a.action).length;
+
+  const dockTabs = useMemo<RubberDockTab[]>(() => {
+    const rowCounts = [
+      ['numpad_numlock', 'numpad_divide', 'numpad_multiply', 'numpad_subtract'],
+      ['numpad_7', 'numpad_8', 'numpad_9', 'numpad_add'],
+      ['numpad_4', 'numpad_5', 'numpad_6'],
+      ['numpad_1', 'numpad_2', 'numpad_3', 'numpad_enter'],
+      ['numpad_0', 'numpad_decimal'],
+    ].map((ids) => {
+      const filled = ids.filter((id) => !!assignments[id]?.action).length;
+      return Math.round((filled / ids.length) * 100);
+    });
+
+    return [
+      {
+        id: 'coverage',
+        label: 'Deck Coverage',
+        icon: <BarChart3 size={15} />,
+        content: (
+          <div className="space-y-2.5">
+            <div className="flex items-baseline justify-between">
+              <span className="text-xs font-bold text-[#F4F6FA]">
+                {currentProfile?.name || 'General'} Coverage
+              </span>
+              <span className="text-[11px] text-[#929CAC] font-mono">
+                {configuredCount}/17 active
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-lg bg-[#191E28] p-2">
+                <span className="text-[10px] text-[#929CAC] block">Layer A</span>
+                <strong className="text-sm font-bold text-[#397BFF]">{layerACount}</strong>
+              </div>
+              <div className="rounded-lg bg-[#191E28] p-2">
+                <span className="text-[10px] text-[#929CAC] block">Layer B</span>
+                <strong className="text-sm font-bold text-[#8B5CF6]">{layerBCount}</strong>
+              </div>
+              <div className="rounded-lg bg-[#191E28] p-2">
+                <span className="text-[10px] text-[#929CAC] block">Free Keys</span>
+                <strong className="text-sm font-bold text-[#65C991]">{17 - configuredCount}</strong>
+              </div>
+            </div>
+            <div className="h-14 rounded-lg bg-[#0D0F14] px-3 py-2 flex items-end gap-2">
+              {rowCounts.map((pct, i) => (
+                <div key={i} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+                  <div
+                    className={`w-full rounded ${pct >= 75 ? 'bg-[#65C991]' : 'bg-[#397BFF]/70'}`}
+                    style={{ height: `${Math.max(18, pct)}%` }}
+                    title={`Row ${i + 1}: ${pct}% mapped`}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'activity',
+        label: 'Recent Key Triggers',
+        icon: <Activity size={15} />,
+        content: (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#F4F6FA]">Recent Key Presses</span>
+              <span className="text-[10px] text-[#626D7E]">{recentTriggers.length} logged</span>
+            </div>
+            <div className="space-y-1.5 max-h-[132px] overflow-y-auto pr-1">
+              {recentTriggers.length === 0 ? (
+                <p className="text-[11px] text-[#626D7E] py-6 text-center">
+                  Press any physical numpad key in Deck Mode to inspect live activity here.
+                </p>
+              ) : (
+                recentTriggers.slice(0, 4).map((ev) => (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => onJumpToKey?.(ev.keyId, 0)}
+                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#191E28] hover:bg-[#222938] text-xs cursor-pointer"
+                  >
+                    <span className="font-medium text-[#F4F6FA] truncate">{ev.label}</span>
+                    <span className="text-[10px] text-[#929CAC] tabular-nums">{ev.time}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'hardware',
+        label: 'Keypad Hardware',
+        icon: <Keyboard size={15} />,
+        content: (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#F4F6FA]">Keypad Status</span>
+              <span className={`text-[11px] font-bold ${numLockOn ? 'text-[#65C991]' : 'text-[#E9B86A]'}`}>
+                NumLock {numLockOn ? 'ON' : 'OFF'}
+              </span>
+            </div>
+            <div className="rounded-lg bg-[#191E28] p-2.5 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs text-[#CBD5E1]">
+                <CheckCircle2 size={14} className={isCalibrated ? 'text-[#65C991]' : 'text-[#E9B86A]'} />
+                <span>{isCalibrated ? 'Standard Key Map Active' : 'Setup Recommended'}</span>
+              </div>
+            </div>
+            {onOpenCalibration && (
+              <button
+                type="button"
+                onClick={onOpenCalibration}
+                className="w-full py-2 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#2563EB] text-white text-xs font-bold cursor-pointer"
+              >
+                Open Calibration Setup
+              </button>
+            )}
+          </div>
+        ),
+      },
+    ];
+  }, [
+    assignments,
+    currentProfile?.name,
+    configuredCount,
+    layerACount,
+    layerBCount,
+    recentTriggers,
+    numLockOn,
+    isCalibrated,
+    onJumpToKey,
+    onOpenCalibration,
+  ]);
+
+  const getCommandResults = useMemo(() => {
+    return (query: string): CommandResult[] => {
+      const q = query.trim().toLowerCase();
+      const out: CommandResult[] = [];
+
+      if (currentProfile && onJumpToKey) {
+        const layerEntries: Array<[number, typeof currentProfile.keys]> = [
+          [0, currentProfile.keys || {}],
+          [1, currentProfile.layer_b_keys || {}],
+        ];
+        for (const [layerIdx, map] of layerEntries) {
+          for (const keyDef of NUMPAD_KEYS_LAYOUT) {
+            const assign = map[keyDef.id];
+            if (!assign?.action) continue;
+            const hay = `${assign.label} ${keyDef.defaultLabel} ${assign.action.type}`.toLowerCase();
+            if (!q || hay.includes(q)) {
+              out.push({
+                id: `key-${layerIdx}-${keyDef.id}`,
+                label: assign.label,
+                sublabel: `Numpad ${keyDef.defaultLabel} • ${assign.action.type}`,
+                badge: layerIdx === 1 ? 'Layer B' : 'Layer A',
+                onSelect: () => onJumpToKey(keyDef.id, layerIdx),
+              });
+            }
+          }
+        }
+      }
+
+      for (const p of profiles) {
+        const hay = `${p.name} ${p.app_association || ''}`.toLowerCase();
+        if (!q || hay.includes(q)) {
+          out.push({
+            id: `prof-${p.id}`,
+            label: `Profile: ${p.name}`,
+            sublabel: p.app_association ? `Auto: ${p.app_association}` : 'Switch workspace profile',
+            badge: `${Object.keys(p.keys || {}).length} keys`,
+            onSelect: () => onSelectProfile(p.id),
+          });
+        }
+      }
+
+      return out.slice(0, 8);
+    };
+  }, [currentProfile, profiles, onJumpToKey, onSelectProfile]);
 
   return (
-    <header className="h-14 border-b border-[#1F2532] bg-[#0B0D12] px-6 flex items-center justify-between shrink-0 select-none">
-      {/* Profile, Layers & Navigation Breadcrumb */}
-      <div className="flex items-center gap-3">
-        {/* Profile Dropdown */}
-        <div className="relative flex items-center">
-          <select
-            tabIndex={-1}
-            value={activeProfileId}
-            onChange={(e) => {
-              onSelectProfile(e.target.value);
-              e.target.blur();
-            }}
-            className="appearance-none bg-[#131722] hover:bg-[#181E2C] border border-[#202736] rounded-lg pl-3 pr-8 py-1.5 text-xs font-semibold text-[#F1F5F9] cursor-pointer focus:outline-none focus:border-[#3B82F6]"
-          >
-            {profiles.map((p) => (
-              <option key={p.id} value={p.id} className="bg-[#131722] text-[#F1F5F9]">
-                Profile: {p.name}
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={14} className="absolute right-2.5 text-[#64748B] pointer-events-none" />
-        </div>
+    <header className="h-14 border-b border-[#1F2532] bg-[#0B0D12] px-5 flex items-center justify-between shrink-0 select-none gap-3 relative z-30">
+      {/* Left: Dynamic Profile Menu & Optional Folder Breadcrumb */}
+      <div className="flex items-center gap-3 min-w-0">
+        <DynamicMenu
+          title={currentProfile?.name || 'General'}
+          closedWidth={164}
+          openWidth={256}
+          items={profiles.map((p) => ({
+            id: p.id,
+            label: p.name,
+            badge: `${Object.keys(p.keys || {}).length}`,
+            active: p.id === activeProfileId,
+            onSelect: () => onSelectProfile(p.id),
+          }))}
+          footerAction={
+            onManageProfiles
+              ? { label: 'Manage Profiles...', onSelect: onManageProfiles }
+              : undefined
+          }
+        />
 
-        {onManageProfiles && (
-          <button
-            tabIndex={-1}
-            onClick={(e) => {
-              onManageProfiles();
-              e.currentTarget.blur();
-            }}
-            className="p-1.5 rounded-lg bg-[#131722] hover:bg-[#181E2C] border border-[#202736] text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
-            title="Manage Profiles"
-          >
-            <SlidersHorizontal size={14} />
-          </button>
-        )}
-
-        {/* Layer Switcher Pill */}
-        {onSwitchLayer && (
-          <div className="flex items-center p-0.5 bg-[#131722] border border-[#202736] rounded-lg">
-            <button
-              type="button"
-              onClick={() => onSwitchLayer(0)}
-              className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                activeLayer === 0
-                  ? 'bg-[#3B82F6] text-white shadow-sm'
-                  : 'text-[#94A3B8] hover:text-[#F1F5F9]'
-              }`}
-              title="Primary Layer A (Standard bindings)"
-            >
-              Layer A
-            </button>
-            <button
-              type="button"
-              onClick={() => onSwitchLayer(1)}
-              className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                activeLayer === 1
-                  ? 'bg-[#8B5CF6] text-white shadow-sm'
-                  : 'text-[#94A3B8] hover:text-[#F1F5F9]'
-              }`}
-              title="Secondary Layer B (Alternative bindings)"
-            >
-              Layer B
-            </button>
-          </div>
-        )}
-
-        {/* Sub-Deck Folder Breadcrumb */}
         {currentFolder && (
           <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
             <span className="text-[#475569]">/</span>
             <button
+              type="button"
               onClick={onNavigateBack}
               className="flex items-center gap-1.5 px-2.5 py-1 bg-[#131722] hover:bg-[#181E2C] text-[#F1F5F9] rounded-md border border-[#202736] cursor-pointer font-semibold"
             >
@@ -154,120 +280,39 @@ export const TopBar: React.FC<TopBarProps> = ({
         )}
       </div>
 
-      {/* Hardware Status & Controls */}
-      <div className="flex items-center gap-2.5">
-        {/* Smart HUD + Link Quick Status Pill */}
-        {onOpenHudAndLink && (
-          <button
-            tabIndex={-1}
-            onClick={(e) => {
-              onOpenHudAndLink();
-              e.currentTarget.blur();
-            }}
-            className={`hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
-              linkRunning
-                ? 'bg-[#10B981]/10 border-[#10B981]/35 text-[#34D399]'
-                : hudMode !== 'Off'
-                ? 'bg-[#131722] border-[#202736] text-[#94A3B8] hover:text-[#F1F5F9]'
-                : 'bg-[#131722] border-[#202736] text-[#64748B] hover:text-[#94A3B8]'
-            }`}
-            title="Configure Smart HUD Floating Overlay & Phone Link"
+      {/* Center: Compact Downward-Expanding Rubber Dock (Zero Deck Canvas Overlap) */}
+      <div className="hidden md:flex items-center justify-center">
+        <RubberDock
+          tabs={dockTabs}
+          initialIndex={0}
+          tabSize={34}
+          expandDirection="down"
+          expandedWidth={360}
+          panelHeight={195}
+        />
+      </div>
+
+      {/* Right: Optional Disconnected Hardware Alert + Quick Command Search */}
+      <div className="flex items-center gap-3">
+        {isDisconnectedWarning && (
+          <div
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F59E0B]/10 border border-[#F59E0B]/30 text-[#F59E0B]"
+            title={`Keypad "${activeDeviceName}" is disconnected`}
           >
-            {linkRunning ? <Smartphone size={12} /> : <Monitor size={12} className={hudMode !== 'Off' ? 'text-[#3B82F6]' : ''} />}
-            <span>
-              {linkRunning ? `Link (${linkClients})` : `HUD: ${hudMode}`}
-            </span>
-          </button>
+            <AlertTriangle size={12} />
+            <span>Keypad Unplugged</span>
+          </div>
         )}
 
-        {/* Global Hotkey Badge */}
-        {globalHotkey && globalHotkey.enabled && (
-          <button
-            onClick={onOpenSettings}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border bg-[#131722] hover:bg-[#181E2C] border-[#202736] text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer transition-colors"
-            title="Global Deck Mode Toggle Shortcut (Click to customize in Settings)"
-          >
-            <span className="text-[10px] text-[#64748B] uppercase font-bold">Hotkey:</span>
-            <span className="text-[#3B82F6] font-mono text-[11px] font-bold">
-              {[...globalHotkey.modifiers.map((m) => m.toUpperCase()), globalHotkey.key].join('+')}
-            </span>
-          </button>
-        )}
-
-        {/* Target Keyboard Filter Pill with Live Connection Status */}
-        <div 
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-[#131722] border-[#202736]"
-          title={
-            isIsolated
-              ? (isTargetConnected 
-                  ? `Isolated to: ${activeDeviceName} (Connected)` 
-                  : `Isolated to: ${activeDeviceName} (Disconnected — Pass-through active)`)
-              : 'Affects all connected keyboards'
-          }
+        <CommandButton
+          shortcut="mod+k"
+          placeholder="Search keys & profiles..."
+          width={240}
+          bounce={30}
+          getResults={getCommandResults}
         >
-          <Keyboard 
-            size={13} 
-            className={
-              isIsolated 
-                ? (isTargetConnected ? 'text-[#3B82F6]' : 'text-[#F59E0B]') 
-                : 'text-[#64748B]'
-            } 
-          />
-          <span className="text-[#64748B] font-semibold text-[11px]">
-            Device:{' '}
-            <strong className={isIsolated ? (isTargetConnected ? 'text-[#3B82F6]' : 'text-[#F59E0B]') : 'text-[#94A3B8]'}>
-              {isIsolated
-                ? (activeDeviceName.length > 16 ? activeDeviceName.slice(0, 16) + '...' : activeDeviceName) + (isTargetConnected ? '' : ' ⚠️')
-                : 'All'}
-            </strong>
-          </span>
-        </div>
-
-        {/* Physical NumLock State */}
-        <div 
-          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-[#131722] border-[#202736]"
-          title={numLockOn ? "Hardware NumLock is ON" : "Hardware NumLock is OFF"}
-        >
-          <span
-            className={`w-2 h-2 rounded-full ${
-              numLockOn ? 'bg-[#10B981]' : 'bg-[#F59E0B]'
-            }`}
-          />
-          <span className="text-[#64748B] font-semibold text-[11px]">
-            NumLock: <strong className={numLockOn ? 'text-[#10B981]' : 'text-[#F59E0B]'}>{numLockOn ? 'ON' : 'OFF'}</strong>
-          </span>
-        </div>
-
-        {/* Calibration Status Pill */}
-        <button
-          tabIndex={-1}
-          onClick={(e) => {
-            onOpenCalibration();
-            e.currentTarget.blur();
-          }}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border bg-[#131722] text-[#94A3B8] hover:text-[#F1F5F9] border-[#202736] hover:border-[#2E3A50] cursor-pointer"
-          title="Recalibrate or verify hardware numpad"
-        >
-          <CheckCircle2 size={13} className={isCalibrated ? 'text-[#10B981]' : 'text-[#F59E0B]'} />
-          <span>{isCalibrated ? 'Calibrated' : 'Calibrate'}</span>
-        </button>
-
-        {/* Deck Mode Toggle Button */}
-        <button
-          tabIndex={-1}
-          onClick={(e) => {
-            onToggleDeckMode();
-            e.currentTarget.blur();
-          }}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-all ${
-            isDeckMode
-              ? 'bg-[#1D4ED8] hover:bg-[#2563EB] text-white border-[#3B82F6] shadow-md shadow-blue-500/20'
-              : 'bg-[#131722] hover:bg-[#181E2C] text-[#CBD5E1] border-[#202736]'
-          }`}
-        >
-          <Power size={13} strokeWidth={2.5} />
-          <span>{isDeckMode ? 'Deck Mode ON' : 'Deck Mode OFF'}</span>
-        </button>
+          Search
+        </CommandButton>
       </div>
     </header>
   );

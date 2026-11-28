@@ -1,8 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { motion } from 'motion/react';
 import QRCode from 'qrcode';
 import { HudMode, HudSettings, LinkSettings, LinkStatus } from '../types';
+import { ToggleSwitch } from './motion/ToggleSwitch';
+import { NumberStepper } from './motion/NumberStepper';
+import { SegmentedControl } from './motion/SegmentedControl';
+import { SpringSlider } from './motion/SpringSlider';
+import { WeightWave } from './motion/WeightWave';
+import { LoadingSuccessButton } from './motion/LoadingSuccessButton';
+import { NumberTicker } from './magicui/number-ticker';
 import {
   Monitor,
   Smartphone,
@@ -19,6 +27,7 @@ import {
   RectangleHorizontal,
   RectangleVertical,
   RotateCw,
+  Play,
 } from 'lucide-react';
 
 interface HudAndLinkViewProps {
@@ -28,6 +37,15 @@ interface HudAndLinkViewProps {
   onUpdateLinkSettings: (link: LinkSettings) => Promise<LinkStatus>;
 }
 
+const DOCK_SPOTS: Array<{ id: string; label: string; posClass: string }> = [
+  { id: 'top_left', label: 'Top Left', posClass: 'top-2.5 left-2.5' },
+  { id: 'top_center', label: 'Top Center', posClass: 'top-2.5 left-1/2 -translate-x-1/2' },
+  { id: 'top_right', label: 'Top Right', posClass: 'top-2.5 right-2.5' },
+  { id: 'bottom_left', label: 'Bottom Left', posClass: 'bottom-2.5 left-2.5' },
+  { id: 'bottom_center', label: 'Bottom Center', posClass: 'bottom-2.5 left-1/2 -translate-x-1/2' },
+  { id: 'bottom_right', label: 'Bottom Right', posClass: 'bottom-2.5 right-2.5' },
+];
+
 export const HudAndLinkView: React.FC<HudAndLinkViewProps> = ({
   hudSettings,
   linkSettings,
@@ -36,12 +54,11 @@ export const HudAndLinkView: React.FC<HudAndLinkViewProps> = ({
 }) => {
   const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const [copiedUrl, setCopiedUrl] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setNotice(msg);
-    window.setTimeout(() => setNotice(null), 2500);
+    window.setTimeout(() => setNotice(null), 2400);
   };
 
   useEffect(() => {
@@ -64,7 +81,7 @@ export const HudAndLinkView: React.FC<HudAndLinkViewProps> = ({
   useEffect(() => {
     if (linkStatus?.url && linkStatus.running) {
       QRCode.toDataURL(linkStatus.url, {
-        width: 200,
+        width: 180,
         margin: 2,
         color: {
           dark: '#08090C',
@@ -88,33 +105,21 @@ export const HudAndLinkView: React.FC<HudAndLinkViewProps> = ({
     const next = { ...linkSettings, [key]: val };
     const status = await onUpdateLinkSettings(next);
     setLinkStatus(status);
-    showToast('NumDeck Link updated');
+    showToast('Phone Link updated');
   };
 
-  const handleRegeneratePin = async () => {
-    try {
-      const status = await invoke<LinkStatus>('regenerate_link_pin');
-      setLinkStatus(status);
-      showToast('New PIN generated');
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleCopyUrl = () => {
-    if (!linkStatus?.url) return;
-    navigator.clipboard.writeText(linkStatus.url);
-    setCopiedUrl(true);
-    window.setTimeout(() => setCopiedUrl(false), 2000);
-  };
+  const hudOrientation = hudSettings.orientation || 'portrait';
+  const activeDock = DOCK_SPOTS.find((d) => d.id === hudSettings.dock_position) || DOCK_SPOTS[5];
+  const isLandscape = hudOrientation === 'landscape';
 
   return (
     <div className="flex-1 flex flex-col h-screen overflow-y-auto bg-[#08090C] text-[#F4F6FA] select-none">
-      <header className="h-14 px-8 border-b border-[#1F2532] bg-[#0B0D12] flex items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-sm font-bold text-[#F4F6FA]">Smart HUD & Phone Link</h1>
-          <span className="text-[11px] text-[#64748B]">
-            Configure floating desktop overlay & companion smartphone screen
+      {/* Studio Header */}
+      <header className="h-12 px-6 border-b border-[#1F2532] bg-[#0B0D12] flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3">
+          <WeightWave text="Smart HUD & Phone Link" className="text-sm text-[#F4F6FA]" />
+          <span className="text-[11px] text-[#64748B] hidden md:inline">
+            Floating screen overlay &amp; smartphone second display
           </span>
         </div>
 
@@ -126,404 +131,404 @@ export const HudAndLinkView: React.FC<HudAndLinkViewProps> = ({
         )}
       </header>
 
-      <div className="p-8 max-w-5xl mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* ---------------------------------------------------------------- */}
-        {/* LEFT CARD: NUMDECK SMART HUD (FLOATING OVERLAY) */}
-        {/* ---------------------------------------------------------------- */}
-        <section className="p-6 rounded-2xl bg-[#111520] border border-[#202736] space-y-5 flex flex-col justify-between">
-          <div className="space-y-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <Monitor size={17} className="text-[#3B82F6]" />
-                  <h2 className="text-sm font-bold text-[#F8FAFC]">NumDeck Smart HUD Overlay</h2>
-                </div>
-                <p className="text-xs text-[#94A3B8] leading-relaxed">
-                  Always-on-top semi-transparent overlay mirroring your 17-key physical layout so you never forget macro positions.
+      <div className="p-5 max-w-6xl mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        {/* ── LEFT STUDIO PANEL: SMART HUD OVERLAY ──────────────────── */}
+        <section className="p-5 rounded-2xl bg-[#111520] border border-[#202736] space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-[#182030] border border-[#2B3A54] flex items-center justify-center text-[#3B82F6]">
+                <Monitor size={16} />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-[#F8FAFC]">Desktop Smart HUD</h2>
+                <p className="text-[11px] text-[#64748B]">
+                  Floating on-screen keypad preview
                 </p>
               </div>
-              <button
-                onClick={() => invoke('preview_hud')}
-                className="py-1.5 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#2563EB] text-white text-xs font-bold cursor-pointer shrink-0"
-              >
-                Preview HUD
-              </button>
             </div>
 
-            {/* Overlay Mode Selector */}
-            <div className="space-y-2">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] block">
-                Display Mode
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    { id: 'Peek', label: 'Peek Mode', desc: 'Auto-fade', icon: Eye },
-                    { id: 'Pinned', label: 'Pinned', desc: 'Always visible', icon: Pin },
-                    { id: 'Off', label: 'Off', desc: 'Hidden', icon: EyeOff },
-                  ] as Array<{ id: HudMode; label: string; desc: string; icon: React.ComponentType<{ size?: number }> }>
-                ).map((item) => {
-                  const Icon = item.icon;
-                  const active = hudSettings.mode === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => updateHud('mode', item.id)}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                        active
-                          ? 'bg-[#182338] border-[#3B82F6] text-white'
-                          : 'bg-[#0C0F17] border-[#1E2535] text-[#94A3B8] hover:border-[#2B3A54]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <Icon size={13} />
-                        <span className="text-xs font-bold">{item.label}</span>
-                      </div>
-                      <span className="text-[10px] text-[#64748B] block">{item.desc}</span>
-                    </button>
-                  );
-                })}
-              </div>
+            <LoadingSuccessButton
+              idleLabel="Preview HUD"
+              successLabel="Shown"
+              idleWidth={124}
+              successWidth={102}
+              icon={<Play size={12} />}
+              onAction={async () => {
+                await invoke('preview_hud').catch(() => {});
+              }}
+            />
+          </div>
+
+          {/* Interactive Screen Dock Visualizer */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-bold uppercase tracking-wider text-[#64748B]">
+                Screen Position
+              </span>
+              <span className="font-mono text-[#3B82F6] font-semibold">
+                {hudSettings.dock_position === 'custom'
+                  ? `Custom (${hudSettings.custom_x}, ${hudSettings.custom_y})`
+                  : activeDock.label}
+              </span>
             </div>
 
-            {/* Overlay Orientation Selector (Portrait vs Landscape) */}
-            <div className="space-y-2">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] block">
-                HUD Layout Orientation
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => updateHud('orientation', 'portrait')}
-                  className={`p-2.5 rounded-xl border flex items-center gap-2.5 text-left transition-all cursor-pointer ${
-                    (hudSettings.orientation || 'portrait') === 'portrait'
-                      ? 'bg-[#182338] border-[#3B82F6] text-white'
-                      : 'bg-[#0C0F17] border-[#1E2535] text-[#94A3B8] hover:border-[#2B3A54]'
-                  }`}
+            <div className="relative h-36 rounded-xl bg-[#080A0E] border border-[#1E2535] overflow-hidden">
+              {/* Subtle monitor dot-grid */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 opacity-25"
+                style={{
+                  backgroundImage:
+                    'radial-gradient(circle at 1px 1px, #475569 1px, transparent 0)',
+                  backgroundSize: '16px 16px',
+                }}
+              />
+
+              {/* Animated Floating Mini HUD Widget */}
+              {hudSettings.mode !== 'Off' && (
+                <motion.div
+                  layout
+                  transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                  style={{
+                    opacity: hudSettings.opacity,
+                    transform: `scale(${Math.max(0.78, Math.min(1.18, hudSettings.scale))})`,
+                  }}
+                  className={`pointer-events-none absolute ${activeDock.posClass} rounded-lg bg-[#182338]/95 border border-[#3B82F6]/70 p-1.5 shadow-lg`}
                 >
-                  <RectangleVertical size={15} className="shrink-0 text-[#3B82F6]" />
-                  <div>
-                    <span className="text-xs font-bold block">Portrait (4×5)</span>
-                    <span className="text-[10px] text-[#64748B] block">Classic numpad column</span>
-                  </div>
-                </button>
-                <button
-                  onClick={() => updateHud('orientation', 'landscape')}
-                  className={`p-2.5 rounded-xl border flex items-center gap-2.5 text-left transition-all cursor-pointer ${
-                    hudSettings.orientation === 'landscape'
-                      ? 'bg-[#182338] border-[#3B82F6] text-white'
-                      : 'bg-[#0C0F17] border-[#1E2535] text-[#94A3B8] hover:border-[#2B3A54]'
-                  }`}
-                >
-                  <RectangleHorizontal size={15} className="shrink-0 text-[#3B82F6]" />
-                  <div>
-                    <span className="text-xs font-bold block">Landscape (6×3 Bar)</span>
-                    <span className="text-[10px] text-[#64748B] block">Widescreen deck bar</span>
-                  </div>
-                </button>
-              </div>
-            </div>
-
-            {/* Dock Corner & Edge Selector */}
-            <div className="space-y-2">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] block">
-                Screen Dock Position
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { id: 'top_left', label: 'Top Left' },
-                  { id: 'top_center', label: 'Top Center' },
-                  { id: 'top_right', label: 'Top Right' },
-                  { id: 'bottom_left', label: 'Bottom Left' },
-                  { id: 'bottom_center', label: 'Bottom Center' },
-                  { id: 'bottom_right', label: 'Bottom Right' },
-                ].map((corner) => (
-                  <button
-                    key={corner.id}
-                    onClick={() => updateHud('dock_position', corner.id)}
-                    className={`py-2 px-2 rounded-lg border text-xs font-semibold cursor-pointer ${
-                      hudSettings.dock_position === corner.id
-                        ? 'bg-[#3B82F6]/20 border-[#3B82F6] text-[#60A5FA]'
-                        : 'bg-[#0C0F17] border-[#1E2535] text-[#94A3B8] hover:border-[#2B3A54]'
+                  <div
+                    className={`grid gap-0.5 ${
+                      isLandscape ? 'grid-cols-6 w-16 h-6' : 'grid-cols-4 w-10 h-11'
                     }`}
                   >
-                    {corner.label}
-                  </button>
-                ))}
-              </div>
-              {hudSettings.dock_position === 'custom' && (
-                <span className="text-[11px] text-[#10B981] block">
-                  Custom dragged coordinates saved ({hudSettings.custom_x}, {hudSettings.custom_y}).
-                </span>
-              )}
-            </div>
-
-            {/* Opacity & Scale Sliders */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="p-3 rounded-xl bg-[#0C0F17] border border-[#1E2535] space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#94A3B8] font-medium">Opacity</span>
-                  <span className="font-mono font-bold text-[#3B82F6]">
-                    {Math.round(hudSettings.opacity * 100)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={40}
-                  max={100}
-                  value={Math.round(hudSettings.opacity * 100)}
-                  onChange={(e) => updateHud('opacity', Number(e.target.value) / 100)}
-                  className="w-full accent-[#3B82F6] cursor-pointer h-1.5"
-                />
-              </div>
-
-              <div className="p-3 rounded-xl bg-[#0C0F17] border border-[#1E2535] space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#94A3B8] font-medium">Scale</span>
-                  <span className="font-mono font-bold text-[#3B82F6]">
-                    {Math.round(hudSettings.scale * 100)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={75}
-                  max={135}
-                  step={5}
-                  value={Math.round(hudSettings.scale * 100)}
-                  onChange={(e) => updateHud('scale', Number(e.target.value) / 100)}
-                  className="w-full accent-[#3B82F6] cursor-pointer h-1.5"
-                />
-              </div>
-            </div>
-
-            {/* Peek Timeout & Toggles */}
-            <div className="space-y-2.5">
-              {hudSettings.mode === 'Peek' && (
-                <div className="p-3.5 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex items-center justify-between">
-                  <div>
-                    <span className="text-xs font-bold text-[#F1F5F9] block">Peek Auto-Fade Duration</span>
-                    <span className="text-[11px] text-[#64748B] block">
-                      How long the HUD stays visible after pressing a key
-                    </span>
+                    {Array.from({ length: isLandscape ? 12 : 12 }).map((_, i) => (
+                      <span key={i} className="rounded-[2px] bg-[#397BFF]/45" />
+                    ))}
                   </div>
-                  <select
-                    value={hudSettings.peek_duration_ms}
-                    onChange={(e) => updateHud('peek_duration_ms', Number(e.target.value))}
-                    className="bg-[#131722] border border-[#2B3A54] rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#F1F5F9] cursor-pointer focus:outline-none"
+                </motion.div>
+              )}
+
+              {/* Clickable Corner / Edge Snap Targets */}
+              {DOCK_SPOTS.map((spot) => {
+                const isActive = hudSettings.dock_position === spot.id;
+                return (
+                  <button
+                    key={spot.id}
+                    type="button"
+                    onClick={() => updateHud('dock_position', spot.id)}
+                    title={`Dock HUD to ${spot.label}`}
+                    className={`absolute ${spot.posClass} w-8 h-6 rounded-md border text-[9px] font-bold transition-all cursor-pointer flex items-center justify-center ${
+                      isActive
+                        ? 'border-transparent bg-transparent text-transparent'
+                        : 'border-[#252D3D] bg-[#131722]/75 text-[#64748B] hover:border-[#3B82F6] hover:text-[#F1F5F9]'
+                    }`}
                   >
-                    <option value={1200}>1.2 sec</option>
-                    <option value={2200}>2.2 sec</option>
-                    <option value={3500}>3.5 sec</option>
-                    <option value={5000}>5.0 sec</option>
-                  </select>
-                </div>
-              )}
+                    •
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-              <div className="p-3.5 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <Volume2 size={14} className="text-[#60A5FA]" />
-                  <div>
-                    <span className="text-xs font-bold text-[#F1F5F9] block">Volume Bar OSD Popup</span>
-                    <span className="text-[11px] text-[#64748B] block">
-                      Show sleek audio bar popup when mixer keys adjust volume
-                    </span>
-                  </div>
+          {/* Animated Mode & Layout Segmented Controls */}
+          <div className="space-y-2.5">
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] block">
+                Visibility Mode
+              </label>
+              <SegmentedControl<HudMode>
+                ariaLabel="HUD Display Mode"
+                value={hudSettings.mode}
+                onChange={(m) => updateHud('mode', m)}
+                options={[
+                  { value: 'Peek', label: 'Peek (Auto-fade)', icon: <Eye size={13} /> },
+                  { value: 'Pinned', label: 'Pinned', icon: <Pin size={13} /> },
+                  { value: 'Off', label: 'Off', icon: <EyeOff size={13} /> },
+                ]}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] block">
+                HUD Shape
+              </label>
+              <SegmentedControl<'portrait' | 'landscape'>
+                ariaLabel="HUD Layout Orientation"
+                value={hudOrientation}
+                onChange={(ori) => updateHud('orientation', ori)}
+                options={[
+                  { value: 'portrait', label: 'Portrait (4×5 Pad)', icon: <RectangleVertical size={13} /> },
+                  { value: 'landscape', label: 'Landscape (6×3 Bar)', icon: <RectangleHorizontal size={13} /> },
+                ]}
+              />
+            </div>
+          </div>
+
+          {/* Opacity & Scale Spring Sliders */}
+          <div className="grid grid-cols-2 gap-3">
+            <SpringSlider
+              compact
+              label="Opacity"
+              value={Math.round(hudSettings.opacity * 100)}
+              min={40}
+              max={100}
+              onChange={(val) => updateHud('opacity', val / 100)}
+            />
+            <SpringSlider
+              compact
+              label="Size Scale"
+              value={Math.round(hudSettings.scale * 100)}
+              min={75}
+              max={135}
+              step={5}
+              onChange={(val) => updateHud('scale', val / 100)}
+            />
+          </div>
+
+          {/* Interactive Feature Switches */}
+          <div className="space-y-2">
+            {hudSettings.mode === 'Peek' && (
+              <div className="p-3 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex items-center justify-between gap-3">
+                <div>
+                  <span className="text-xs font-bold text-[#F1F5F9] block">Auto-Hide Timer</span>
+                  <span className="text-[11px] text-[#64748B] block">
+                    Seconds HUD stays visible after key press
+                  </span>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={hudSettings.show_volume_osd}
-                  onChange={(e) => updateHud('show_volume_osd', e.target.checked)}
-                  className="w-4 h-4 accent-[#2563EB] cursor-pointer"
+                <NumberStepper
+                  value={Math.max(1, Math.round(hudSettings.peek_duration_ms / 1000))}
+                  min={1}
+                  max={15}
+                  stepAmount={1}
+                  suffix="s"
+                  ariaLabel="Peek auto-fade seconds"
+                  onChange={(sec) => updateHud('peek_duration_ms', sec * 1000)}
                 />
               </div>
+            )}
 
-              <div className="p-3.5 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <MousePointerClick size={14} className="text-[#94A3B8]" />
-                  <div>
-                    <span className="text-xs font-bold text-[#F1F5F9] block">Lock & Click-Through (Pinned)</span>
-                    <span className="text-[11px] text-[#64748B] block">
-                      Uncheck to drag Pinned HUD anywhere; check so mouse clicks pass through
-                    </span>
-                  </div>
+            <div className="p-3 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Volume2 size={14} className="text-[#60A5FA]" />
+                <div>
+                  <span className="text-xs font-bold text-[#F1F5F9] block">Volume Bar Popup</span>
+                  <span className="text-[11px] text-[#64748B] block">
+                    Show visual bar when adjusting app volume
+                  </span>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={hudSettings.click_through}
-                  onChange={(e) => updateHud('click_through', e.target.checked)}
-                  className="w-4 h-4 accent-[#2563EB] cursor-pointer"
-                />
               </div>
+              <ToggleSwitch
+                checked={hudSettings.show_volume_osd}
+                onChange={(on) => updateHud('show_volume_osd', on)}
+                ariaLabel="Toggle Volume Bar Popup"
+                accentColor="#397BFF"
+              />
+            </div>
+
+            <div className="p-3 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <MousePointerClick size={14} className="text-[#94A3B8]" />
+                <div>
+                  <span className="text-xs font-bold text-[#F1F5F9] block">Lock &amp; Click-Through</span>
+                  <span className="text-[11px] text-[#64748B] block">
+                    Turn off to drag Pinned HUD; turn on for games
+                  </span>
+                </div>
+              </div>
+              <ToggleSwitch
+                checked={hudSettings.click_through}
+                onChange={(on) => updateHud('click_through', on)}
+                ariaLabel="Toggle Lock and Click-Through"
+                accentColor="#397BFF"
+              />
             </div>
           </div>
         </section>
 
-        {/* ---------------------------------------------------------------- */}
-        {/* RIGHT CARD: NUMDECK LINK (PHONE / TABLET WEB HUD) */}
-        {/* ---------------------------------------------------------------- */}
-        <section className="p-6 rounded-2xl bg-[#111520] border border-[#202736] space-y-5 flex flex-col justify-between">
-          <div className="space-y-5">
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
+        {/* ── RIGHT STUDIO PANEL: NUMDECK LINK (PHONE / TABLET) ─────── */}
+        <section className="p-5 rounded-2xl bg-[#111520] border border-[#202736] space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-[#10B981]/15 border border-[#10B981]/30 flex items-center justify-center text-[#10B981]">
+                <Smartphone size={16} />
+              </div>
+              <div>
                 <div className="flex items-center gap-2">
-                  <Smartphone size={17} className="text-[#10B981]" />
-                  <h2 className="text-sm font-bold text-[#F8FAFC]">NumDeck Link (Mobile Display)</h2>
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                      linkStatus?.running
-                        ? 'bg-[#10B981]/15 text-[#34D399] border-[#10B981]/40'
-                        : 'bg-[#1E2533] text-[#94A3B8] border-[#2A3447]'
-                    }`}
-                  >
-                    {linkStatus?.running
-                      ? `Live • ${linkStatus.connected_clients} Connected`
-                      : 'Stopped'}
-                  </span>
-                </div>
-                <p className="text-xs text-[#94A3B8] leading-relaxed">
-                  Prop an old smartphone or tablet beside your numpad and scan the QR code to get live, high-resolution dynamic key labels.
-                </p>
-              </div>
-
-              <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                <input
-                  type="checkbox"
-                  checked={linkSettings.enabled}
-                  onChange={(e) => updateLink('enabled', e.target.checked)}
-                  className="sr-only peer"
-                />
-                <div className="w-10 h-5 bg-[#1F2637] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#10B981]"></div>
-              </label>
-            </div>
-
-            {linkStatus?.error && (
-              <div className="p-3 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/35 text-xs text-[#F87171]">
-                {linkStatus.error}
-              </div>
-            )}
-
-            {/* QR Code & Direct URL Panel */}
-            {linkStatus?.running ? (
-              <div className="p-4 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex flex-col sm:flex-row items-center gap-5">
-                <div className="p-2 bg-white rounded-xl shrink-0 shadow-md">
-                  {qrDataUrl ? (
-                    <img src={qrDataUrl} alt="NumDeck Link QR Code" className="w-36 h-36" />
-                  ) : (
-                    <div className="w-36 h-36 flex items-center justify-center text-xs text-black">
-                      Generating QR...
-                    </div>
+                  <h2 className="text-sm font-bold text-[#F8FAFC]">Phone Link Display</h2>
+                  {linkStatus?.running && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#34D399] border border-[#10B981]/35 inline-flex items-center gap-1">
+                      <NumberTicker value={linkStatus.connected_clients} className="text-[#34D399]" />
+                      <span>Online</span>
+                    </span>
                   )}
                 </div>
-
-                <div className="flex-1 space-y-3 min-w-0 w-full">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">
-                      Local Wi-Fi URL
-                    </span>
-                    <div className="flex items-center gap-2 mt-1">
-                      <code className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#131722] border border-[#252D3D] text-xs font-mono text-[#3B82F6] truncate">
-                        {linkStatus.url}
-                      </code>
-                      <button
-                        onClick={handleCopyUrl}
-                        className="p-1.5 rounded-lg bg-[#182030] hover:bg-[#222C42] border border-[#2B3A54] text-[#CBD5E1] cursor-pointer"
-                        title="Copy pairing URL"
-                      >
-                        {copiedUrl ? <Check size={14} className="text-[#10B981]" /> : <Copy size={14} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">
-                        Pairing PIN
-                      </span>
-                      <span className="text-base font-mono font-extrabold text-[#F8FAFC] tracking-widest">
-                        {linkStatus.require_pin ? linkStatus.pin : 'Open (No PIN)'}
-                      </span>
-                    </div>
-                    {linkStatus.require_pin && (
-                      <button
-                        onClick={handleRegeneratePin}
-                        className="py-1.5 px-2.5 rounded-lg bg-[#182030] hover:bg-[#222C42] border border-[#2B3A54] text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] flex items-center gap-1 cursor-pointer"
-                      >
-                        <RefreshCw size={12} />
-                        <span>New PIN</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="p-6 rounded-xl bg-[#0C0F17] border border-dashed border-[#242D3F] text-center space-y-2">
-                <Wifi size={26} className="mx-auto text-[#475569]" />
-                <p className="text-xs font-bold text-[#CBD5E1]">NumDeck Link Server is Offline</p>
-                <p className="text-[11px] text-[#64748B] max-w-xs mx-auto">
-                  Toggle NumDeck Link ON above to generate a QR code and pair any phone or tablet over Wi-Fi. Zero background ports stay open while off.
+                <p className="text-[11px] text-[#64748B]">
+                  Use any phone on Wi-Fi as live labels next to your numpad
                 </p>
               </div>
-            )}
+            </div>
 
-            {/* Security & Interaction Settings */}
-            <div className="space-y-2.5">
-              <div className="p-3.5 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <Shield size={14} className="text-[#10B981]" />
-                  <div>
-                    <span className="text-xs font-bold text-[#F1F5F9] block">Require 4-Digit PIN on LAN</span>
-                    <span className="text-[11px] text-[#64748B] block">
-                      Prevents other devices on shared Wi-Fi from viewing or triggering keys
-                    </span>
+            <ToggleSwitch
+              checked={linkSettings.enabled}
+              onChange={(on) => updateLink('enabled', on)}
+              ariaLabel="Enable NumDeck Link Server"
+              accentColor="#65C991"
+            />
+          </div>
+
+          {linkStatus?.error && (
+            <div className="p-3 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/35 text-xs text-[#F87171]">
+              {linkStatus.error}
+            </div>
+          )}
+
+          {/* Pairing Panel OR Interactive Phone Preview */}
+          {linkStatus?.running ? (
+            <div className="p-4 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex flex-col sm:flex-row items-center gap-4">
+              <div className="p-2 bg-white rounded-xl shrink-0 shadow-md">
+                {qrDataUrl ? (
+                  <img src={qrDataUrl} alt="NumDeck Link QR Code" className="w-32 h-32" />
+                ) : (
+                  <div className="w-32 h-32 flex items-center justify-center text-xs text-black">
+                    Generating QR...
                   </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={linkSettings.require_pin}
-                  onChange={(e) => updateLink('require_pin', e.target.checked)}
-                  className="w-4 h-4 accent-[#10B981] cursor-pointer"
-                />
+                )}
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <RotateCw size={14} className="text-[#8B5CF6]" />
-                  <div>
-                    <span className="text-xs font-bold text-[#F1F5F9] block">Mobile HUD Orientation</span>
-                    <span className="text-[11px] text-[#64748B] block">
-                      Auto-switches to wide 6×3 Landscape grid on rotated phones (or force below)
-                    </span>
+              <div className="flex-1 space-y-2.5 min-w-0 w-full">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">
+                    Wi-Fi Link
+                  </span>
+                  <div className="flex items-center gap-2 mt-1">
+                    <code className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#131722] border border-[#252D3D] text-xs font-mono text-[#3B82F6] truncate">
+                      {linkStatus.url}
+                    </code>
+                    <LoadingSuccessButton
+                      idleLabel="Copy"
+                      successLabel="Copied"
+                      idleWidth={72}
+                      successWidth={78}
+                      icon={<Copy size={12} />}
+                      onAction={async () => {
+                        await navigator.clipboard.writeText(linkStatus.url);
+                      }}
+                    />
                   </div>
                 </div>
-                <select
-                  value={linkSettings.orientation || 'auto'}
-                  onChange={(e) =>
-                    updateLink('orientation', e.target.value as 'auto' | 'landscape' | 'portrait')
-                  }
-                  className="bg-[#131722] border border-[#2B3A54] rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#F1F5F9] cursor-pointer focus:outline-none shrink-0"
+
+                <div className="flex items-center justify-between pt-1">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">
+                      4-Digit PIN
+                    </span>
+                    <span className="text-base font-mono font-extrabold text-[#F8FAFC] tracking-widest">
+                      {linkStatus.require_pin ? linkStatus.pin : 'No PIN'}
+                    </span>
+                  </div>
+                  {linkStatus.require_pin && (
+                    <LoadingSuccessButton
+                      idleLabel="New PIN"
+                      successLabel="Updated"
+                      idleWidth={94}
+                      successWidth={96}
+                      icon={<RefreshCw size={12} />}
+                      onAction={async () => {
+                        const status = await invoke<LinkStatus>('regenerate_link_pin');
+                        setLinkStatus(status);
+                        showToast('New PIN generated');
+                      }}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="p-4 rounded-xl bg-[#0C0F17] border border-dashed border-[#242D3F] flex items-center gap-4">
+              {/* Miniature Phone Preview reflecting chosen Orientation */}
+              <motion.div
+                layout
+                transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+                className={`shrink-0 rounded-xl bg-[#131722] border-2 border-[#2B3A54] p-1.5 flex items-center justify-center ${
+                  linkSettings.orientation === 'portrait' ? 'w-14 h-22' : 'w-24 h-14'
+                }`}
+              >
+                <div
+                  className={`grid gap-0.5 w-full h-full ${
+                    linkSettings.orientation === 'portrait' ? 'grid-cols-4' : 'grid-cols-6'
+                  }`}
                 >
-                  <option value="auto">Auto-Rotate</option>
-                  <option value="landscape">Landscape (6×3)</option>
-                  <option value="portrait">Portrait (4×5)</option>
-                </select>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <MousePointerClick size={14} className="text-[#3B82F6]" />
-                  <div>
-                    <span className="text-xs font-bold text-[#F1F5F9] block">Allow Phone Touch Triggers</span>
-                    <span className="text-[11px] text-[#64748B] block">
-                      Let taps on phone tiles also trigger actions alongside physical numpad presses
-                    </span>
-                  </div>
+                  {Array.from({ length: 12 }).map((_, idx) => (
+                    <span key={idx} className="rounded-[2px] bg-[#3B82F6]/30 border border-[#3B82F6]/40" />
+                  ))}
                 </div>
-                <input
-                  type="checkbox"
-                  checked={linkSettings.allow_touch_trigger}
-                  onChange={(e) => updateLink('allow_touch_trigger', e.target.checked)}
-                  className="w-4 h-4 accent-[#3B82F6] cursor-pointer"
-                />
+              </motion.div>
+
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <Wifi size={14} className="text-[#64748B]" />
+                  <p className="text-xs font-bold text-[#CBD5E1]">Phone Link is Off</p>
+                </div>
+                <p className="text-[11px] text-[#64748B] leading-relaxed">
+                  Turn on the switch above to show a scannable QR code and open your deck labels on any phone browser.
+                </p>
               </div>
+            </div>
+          )}
+
+          {/* Mobile Screen Orientation Segmented Control */}
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] flex items-center gap-1.5">
+              <RotateCw size={11} className="text-[#8B5CF6]" />
+              <span>Phone Screen Orientation</span>
+            </label>
+            <SegmentedControl<'auto' | 'landscape' | 'portrait'>
+              ariaLabel="Phone Link Screen Orientation"
+              value={linkSettings.orientation || 'auto'}
+              onChange={(ori) => updateLink('orientation', ori)}
+              options={[
+                { value: 'auto', label: 'Auto-Rotate' },
+                { value: 'landscape', label: 'Landscape (6×3)' },
+                { value: 'portrait', label: 'Portrait (4×5)' },
+              ]}
+            />
+          </div>
+
+          {/* Security & Touch Toggles */}
+          <div className="space-y-2">
+            <div className="p-3 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Shield size={14} className="text-[#10B981]" />
+                <div>
+                  <span className="text-xs font-bold text-[#F1F5F9] block">Protect with 4-Digit PIN</span>
+                  <span className="text-[11px] text-[#64748B] block">
+                    Ask for a PIN before letting phones view or tap keys
+                  </span>
+                </div>
+              </div>
+              <ToggleSwitch
+                checked={linkSettings.require_pin}
+                onChange={(on) => updateLink('require_pin', on)}
+                ariaLabel="Require 4-Digit PIN"
+                accentColor="#65C991"
+              />
+            </div>
+
+            <div className="p-3 rounded-xl bg-[#0C0F17] border border-[#1E2535] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <MousePointerClick size={14} className="text-[#3B82F6]" />
+                <div>
+                  <span className="text-xs font-bold text-[#F1F5F9] block">Tap Phone Keys to Run</span>
+                  <span className="text-[11px] text-[#64748B] block">
+                    Allow touching buttons directly on your phone screen
+                  </span>
+                </div>
+              </div>
+              <ToggleSwitch
+                checked={linkSettings.allow_touch_trigger}
+                onChange={(on) => updateLink('allow_touch_trigger', on)}
+                ariaLabel="Allow Phone Touch Triggers"
+                accentColor="#397BFF"
+              />
             </div>
           </div>
         </section>

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { Profile } from '../types';
 import { IconRenderer } from './IconRenderer';
 import { invoke } from '@tauri-apps/api/core';
@@ -15,6 +15,7 @@ import {
   AppWindow,
   RotateCcw
 } from 'lucide-react';
+import { FileDrop } from './motion/FileDrop';
 
 interface ProfilesModalProps {
   profiles: Profile[];
@@ -39,7 +40,7 @@ export const ProfilesModal: React.FC<ProfilesModalProps> = ({
   const [editApp, setEditApp] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [showImportDrop, setShowImportDrop] = useState(false);
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -167,49 +168,45 @@ export const ProfilesModal: React.FC<ProfilesModalProps> = ({
     showNotice('All profiles exported');
   };
 
-  // Import profile from JSON file
-  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const parsed = JSON.parse(event.target?.result as string);
-        if (Array.isArray(parsed)) {
-          // Multiple profiles backup
-          const imported = parsed.filter((item) => item && typeof item.name === 'string' && typeof item.keys === 'object');
-          if (imported.length === 0) throw new Error('No valid profiles found');
-          const updated = [...profileList, ...imported.map((p) => ({ ...p, id: `imported_${Date.now()}_${Math.random().toString(36).substring(2, 6)}` }))];
-          setProfileList(updated);
-          onSaveProfiles(updated);
-          showNotice(`Imported ${imported.length} profiles`);
-        } else if (parsed && typeof parsed.name === 'string' && typeof parsed.keys === 'object') {
-          // Single profile
-          const newId = `imported_${Date.now()}`;
-          const newProfile: Profile = {
-            id: newId,
-            name: parsed.name,
-            icon: parsed.icon || 'LayoutGrid',
-            keys: parsed.keys || {},
-            folders: parsed.folders || [],
-            app_association: parsed.app_association,
-          };
-          const updated = [...profileList, newProfile];
-          setProfileList(updated);
-          onSaveProfiles(updated);
-          onSelectProfile(newId);
-          showNotice(`Imported "${newProfile.name}"`);
-        } else {
-          throw new Error('Invalid format');
-        }
-      } catch (err) {
-        console.error('Import failed:', err);
-        showNotice('Invalid profile JSON file');
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
+  // Import profile from JSON file via FileDrop
+  const handleImportProfileFile = async (file: File): Promise<string> => {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    if (Array.isArray(parsed)) {
+      const imported = parsed.filter(
+        (item) => item && typeof item.name === 'string' && typeof item.keys === 'object'
+      );
+      if (imported.length === 0) throw new Error('No valid profiles found in JSON');
+      const updated = [
+        ...profileList,
+        ...imported.map((p) => ({
+          ...p,
+          id: `imported_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        })),
+      ];
+      setProfileList(updated);
+      onSaveProfiles(updated);
+      showNotice(`Imported ${imported.length} profiles`);
+      return `Imported ${imported.length} profiles`;
+    } else if (parsed && typeof parsed.name === 'string' && typeof parsed.keys === 'object') {
+      const newId = `imported_${Date.now()}`;
+      const newProfile: Profile = {
+        id: newId,
+        name: parsed.name,
+        icon: parsed.icon || 'LayoutGrid',
+        keys: parsed.keys || {},
+        layer_b_keys: parsed.layer_b_keys || {},
+        folders: parsed.folders || [],
+        app_association: parsed.app_association,
+      };
+      const updated = [...profileList, newProfile];
+      setProfileList(updated);
+      onSaveProfiles(updated);
+      onSelectProfile(newId);
+      showNotice(`Imported "${newProfile.name}"`);
+      return `Imported "${newProfile.name}"`;
+    }
+    throw new Error('Invalid NumDeck profile schema');
   };
 
   return (
@@ -396,6 +393,18 @@ export const ProfilesModal: React.FC<ProfilesModalProps> = ({
           })}
         </div>
 
+        {/* Import Drop Drawer */}
+        {showImportDrop && (
+          <div className="px-5 py-3 border-t border-[#1F2532] bg-[#0B0E14]">
+            <FileDrop
+              title="Drop a .numdeck.json or backup file"
+              subtitle="Supports single profiles or full backup arrays up to 5 MB"
+              accept=".json,application/json"
+              onFile={handleImportProfileFile}
+            />
+          </div>
+        )}
+
         {/* Footer */}
         <div className="p-4 border-t border-[#1F2532] bg-[#111520] flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -408,12 +417,16 @@ export const ProfilesModal: React.FC<ProfilesModalProps> = ({
             </button>
 
             <button
-              onClick={() => fileInputRef.current?.click()}
-              className="py-1.5 px-3 rounded-lg bg-[#181E2C] hover:bg-[#222B3E] text-[#94A3B8] hover:text-[#F1F5F9] text-xs font-semibold flex items-center gap-1.5 border border-[#202736] cursor-pointer"
+              onClick={() => setShowImportDrop((v) => !v)}
+              className={`py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 border cursor-pointer transition-colors ${
+                showImportDrop
+                  ? 'bg-[#182030] border-[#397BFF] text-[#397BFF]'
+                  : 'bg-[#181E2C] hover:bg-[#222B3E] text-[#94A3B8] hover:text-[#F1F5F9] border-[#202736]'
+              }`}
               title="Import profile from .numdeck.json or backup file"
             >
               <Upload size={13} />
-              <span>Import</span>
+              <span>{showImportDrop ? 'Hide Import' : 'Import'}</span>
             </button>
 
             <button
@@ -433,14 +446,6 @@ export const ProfilesModal: React.FC<ProfilesModalProps> = ({
               <RotateCcw size={13} />
               <span>Reset Defaults</span>
             </button>
-
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleImportFile}
-              accept=".json"
-              className="hidden"
-            />
           </div>
 
           <button

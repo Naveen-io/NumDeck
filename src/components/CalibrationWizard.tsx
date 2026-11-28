@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { CalibrationProfile, KeySignature, ALL_NUMPAD_KEYS, domEventToNumpadKeyId } from '../types';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { NumberTicker } from './magicui/number-ticker';
+import { LoadingSuccessButton } from './motion/LoadingSuccessButton';
 import { 
   Keyboard, 
   Check, 
@@ -16,7 +18,7 @@ interface CalibrationWizardProps {
   initialCalibration: CalibrationProfile;
   numLockOn: boolean;
   isDeckMode?: boolean;
-  onSave: (calibration: CalibrationProfile) => void;
+  onSave: (calibration: CalibrationProfile) => Promise<void> | void;
   onCancel: () => void;
   onResetDefaults: () => void;
 }
@@ -379,7 +381,9 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({
               </div>
 
               <div className="flex items-center justify-between text-xs text-[#929CAC] pt-1">
-                <span>Recognized {Object.keys(testedKeys).length} of {ALL_NUMPAD_KEYS.length} keys</span>
+                <span>
+                  Recognized <NumberTicker value={Object.keys(testedKeys).length} className="text-[#65C991] font-bold" /> of {ALL_NUMPAD_KEYS.length} keys
+                </span>
                 <button
                   onClick={() => {
                     setCurrentStepIndex(0);
@@ -410,13 +414,16 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({
             >
               Cancel
             </button>
-            <button
-              onClick={handleSaveAll}
-              className="py-1.5 px-4 rounded-lg text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#2563EB] border border-[#3B82F6] flex items-center gap-1.5 cursor-pointer"
-            >
-              <Check size={14} />
-              <span>Save Calibration</span>
-            </button>
+            <LoadingSuccessButton
+              idleLabel="Save Calibration"
+              successLabel="Saved"
+              idleWidth={146}
+              successWidth={110}
+              icon={<Check size={14} />}
+              onAction={async () => {
+                await Promise.resolve(handleSaveAll());
+              }}
+            />
           </div>
         </div>
       </div>

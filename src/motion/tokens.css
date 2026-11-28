@@ -1,0 +1,86 @@
+/* DesignBookmark Motion tokens adapted to NumDeck's dark-slate design system.
+   Original spring stiffness/damping values and geometry tokens are preserved intact. */
+:root {
+  /* ---------- color (mapped to NumDeck dark slate palette) ---------- */
+  --stage: #08090C;
+  --card: #0D0F14;
+  --surface: #12151C;
+  --fill-1: rgba(255, 255, 255, 0.05);
+  --fill-2: rgba(255, 255, 255, 0.09);
+  --fill-3: rgba(255, 255, 255, 0.14);
+  --line: #252C39;
+  --text: #F4F6FA;
+  --text-2: #CBD5E1;
+  --muted: #929CAC;
+  --muted-2: #626D7E;
+  --chip-text: #CBD5E1;
+  --white: #ffffff;
+  --black: #000000;
+  --green: #65C991;
+  --green-text: #65C991;
+  --orange: #E9B86A;
+  --orange-text: #E9B86A;
+  --red: #ED7777;
+  --yellow: #ffd23f;
+  --blue: #397BFF;
+  --purple: #8B5CF6;
+  --pink: #ff6ad5;
+  --green-soft: rgba(101, 201, 145, 0.14);
+  --on-green: #04140a;
+  --object: #191E28;
+  --inverse: #F4F6FA;
+  --on-inverse: #08090C;
+  --rim: rgba(255, 255, 255, 0.08);
+  --focus-rim: #397BFF;
+  --glow: rgba(57, 123, 255, 0.16);
+  --sh: 0;
+
+  /* ---------- type ---------- */
+  --font: "Inter", "Segoe UI Variable Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-base: 15px;
+  --fs-lg: 16px;
+  --fs-xl: 17px;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-bold: 600;
+
+  /* ---------- radius ---------- */
+  --r-card: 20px;
+  --r-tile: 12px;
+  --r-bar: 5px;
+  --r-pill: 999px;
+  --r-xs: 6px;
+  --r-row: 12px;
+  --r-panel: 16px;
+  --r-sheet: 20px;
+
+  /* ---------- motion: exact DesignBookmark springs ("stiffness damping") ---------- */
+  --spring-follow: 900 50;
+  --spring-settle: 280 22;
+  --spring-soft: 260 24;
+  --spring-lead: 620 36;
+  --spring-trail: 190 19;
+  --spring-pop: 520 16;
+  --spring-fade: 420 32;
+  --stagger: 45;
+
+  /* Rubber Dock */
+  --dock-lead: 640 38;
+  --dock-trail: 150 16;
+  --dock-drag-lead: 1100 56;
+  --dock-drag-trail: 320 26;
+  --dock-open-w: 340 21;
+  --dock-open-h: 230 21;
+  --dock-close: 420 30;
+  --dock-pop: 520 16;
+  --dock-expanded-w: 360;
+
+  /* Swipe Deck */
+  --deck-drag: 900 50;
+  --deck-return: 280 16;
+  --deck-threshold: 110;
+}

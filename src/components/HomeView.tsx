@@ -1,237 +1,286 @@
-import React from 'react';
-import { 
-  LayoutGrid, 
-  Power, 
-  ArrowRight, 
-  CheckCircle2, 
-  ShieldCheck 
+import React, { useMemo } from 'react';
+import {
+  LayoutGrid,
+  ArrowRight,
+  CheckCircle2,
+  Sliders,
+  MonitorSmartphone,
+  Keyboard,
+  Layers,
 } from 'lucide-react';
-import { Profile } from '../types';
+import { HudMode, KeyboardDeviceInfo, Profile } from '../types';
+import { BentoCard, BentoGrid } from './magicui/bento-grid';
+import { NumberTicker } from './magicui/number-ticker';
+import { TextAnimate } from './magicui/text-animate';
+import { WordRoll } from './motion/WordRoll';
+import { SwipeDeck, type SwipeDeckItem } from './motion/SwipeDeck';
+import { ExpandCardList, type ExpandCardItem } from './motion/ExpandCardList';
 
 interface HomeViewProps {
   isDeckMode: boolean;
-  onToggleDeckMode: () => void;
   numLockOn: boolean;
   activeProfile: Profile;
   profiles: Profile[];
   onSelectProfile: (id: string) => void;
   onNavigateToDeck: () => void;
   onNavigateToSettings: () => void;
+  onNavigateToMixer?: () => void;
+  onNavigateToHud?: () => void;
   onOpenCalibration: () => void;
+  connectedKeyboards?: KeyboardDeviceInfo[];
+  hudMode?: HudMode;
+  linkRunning?: boolean;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
   isDeckMode,
-  onToggleDeckMode,
   numLockOn,
   activeProfile,
   profiles,
   onSelectProfile,
   onNavigateToDeck,
   onNavigateToSettings,
+  onNavigateToMixer,
+  onNavigateToHud,
   onOpenCalibration,
+  connectedKeyboards = [],
+  hudMode = 'Peek',
+  linkRunning = false,
 }) => {
   const configuredKeyCount = Object.values(activeProfile.keys || {}).filter((k) => !!k.action).length;
+  const layerBCount = Object.values(activeProfile.layer_b_keys || {}).filter((k) => !!k.action).length;
+  const totalBindings = profiles.reduce(
+    (sum, p) =>
+      sum +
+      Object.values(p.keys || {}).filter((k) => !!k.action).length +
+      Object.values(p.layer_b_keys || {}).filter((k) => !!k.action).length,
+    0
+  );
+
+  const swipeItems = useMemo<SwipeDeckItem[]>(
+    () =>
+      profiles.map((p, idx) => ({
+        id: p.id,
+        title: p.name,
+        subtitle: p.app_association
+          ? `Auto-switches when ${p.app_association} focuses`
+          : `Workspace layout preset for ${p.name.toLowerCase()} controls`,
+        badge: `${Object.values(p.keys || {}).filter((k) => !!k.action).length}/17 Keys`,
+        tags: [
+          p.app_association || 'Manual',
+          Object.keys(p.layer_b_keys || {}).length > 0 ? 'Layer B Ready' : 'Single Layer',
+        ],
+        avIndex: idx + 1,
+        active: p.id === activeProfile.id,
+      })),
+    [profiles, activeProfile.id]
+  );
+
+  const expandItems = useMemo<ExpandCardItem[]>(
+    () => [
+      {
+        id: 'exp-layers',
+        title: 'Dual-Layer Key Mapping',
+        subtitle: `${configuredKeyCount} Layer A • ${layerBCount} Layer B bound`,
+        badge: '34 Actions',
+        description:
+          'Every profile stores Layer A and Layer B key banks. Bind Toggle Layer so work apps, gaming macros, and audio keys never collide.',
+        chips: ['Layer A / B', 'Brand Icons', 'Auto-Switch'],
+        ctaLabel: 'Open My Deck',
+        avIndex: 1,
+        icon: <Layers size={16} />,
+        onAction: onNavigateToDeck,
+      },
+      {
+        id: 'exp-audio',
+        title: 'Virtual GoXLR Audio Mixer',
+        subtitle: 'Control Spotify, Discord & active games',
+        badge: 'Per-App Volume',
+        description:
+          'Use physical numpad keys as instant volume sliders for Spotify, Discord, Chrome, active game audio, Master output, or Mic Mute.',
+        chips: ['Spotify', 'Discord', 'Active App'],
+        ctaLabel: 'Open Mixer',
+        avIndex: 3,
+        icon: <Sliders size={16} />,
+        onAction: () => (onNavigateToMixer ? onNavigateToMixer() : onNavigateToDeck()),
+      },
+      {
+        id: 'exp-hud',
+        title: 'Smart HUD & Phone Link',
+        subtitle: `HUD: ${hudMode} • Phone Link: ${linkRunning ? 'Live' : 'Off'}`,
+        badge: 'HUD + Wi-Fi',
+        description:
+          'Float a clean Portrait or Landscape 6×3 key overlay on screen, or prop your phone beside your numpad via QR code.',
+        chips: ['Peek Mode', 'Landscape 6×3', '4-Digit PIN'],
+        ctaLabel: 'Configure HUD',
+        avIndex: 5,
+        icon: <MonitorSmartphone size={16} />,
+        onAction: () => (onNavigateToHud ? onNavigateToHud() : onNavigateToSettings()),
+      },
+    ],
+    [
+      configuredKeyCount,
+      layerBCount,
+      hudMode,
+      linkRunning,
+      onNavigateToDeck,
+      onNavigateToMixer,
+      onNavigateToHud,
+      onNavigateToSettings,
+    ]
+  );
 
   return (
-    <div className="flex-1 flex flex-col h-screen overflow-y-auto bg-[#08090C] text-[#F4F6FA] select-none">
-      {/* Top Header Bar */}
-      <header className="h-14 px-8 border-b border-[#1F2532] bg-[#0B0D12] flex items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-sm font-bold text-[#F4F6FA]">Overview</h1>
-          <span className="text-[11px] text-[#64748B]">Keypad status and quick actions</span>
-        </div>
-
+    <div className="flex-1 flex flex-col h-screen overflow-hidden bg-[#08090C] text-[#F4F6FA] select-none">
+      {/* Compact Header */}
+      <header className="h-12 px-6 border-b border-[#1F2532] bg-[#0B0D12] flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          {/* NumLock status pill */}
-          <div 
-            className="flex items-center gap-2 px-2.5 py-1 rounded-md text-[11px] font-medium border bg-[#11151F] border-[#1F2532]"
-            title={numLockOn ? "NumLock is ON (Numbers active)" : "NumLock is OFF (Navigation active)"}
-          >
-            <span className={`w-2 h-2 rounded-full ${numLockOn ? 'bg-[#10B981]' : 'bg-[#F59E0B]'}`} />
-            <span className="text-[#94A3B8]">
-              NumLock: <strong className={numLockOn ? 'text-[#10B981]' : 'text-[#F59E0B]'}>{numLockOn ? 'ON' : 'OFF'}</strong>
-            </span>
-          </div>
-
-          {/* Quick Deck Mode Toggle */}
-          <button
-            onClick={onToggleDeckMode}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
-              isDeckMode
-                ? 'bg-[#1D4ED8] hover:bg-[#2563EB] text-white border-[#3B82F6]'
-                : 'bg-[#151923] hover:bg-[#1E2433] text-[#94A3B8] hover:text-[#F1F5F9] border-[#252D3D]'
-            }`}
-          >
-            <Power size={13} strokeWidth={2.5} />
-            <span>{isDeckMode ? 'Deck Mode Active' : 'Normal Mode'}</span>
-          </button>
+          <h1 className="text-sm font-bold text-[#F4F6FA]">Overview</h1>
+          <span className="text-[11px] text-[#64748B] hidden sm:inline">
+            Keypad status, presets &amp; quick launch
+          </span>
         </div>
+        <span className="text-[11px] text-[#64748B] font-medium">
+          NumLock:{' '}
+          <strong className={numLockOn ? 'text-[#10B981]' : 'text-[#F59E0B]'}>
+            {numLockOn ? 'ON' : 'OFF'}
+          </strong>
+        </span>
       </header>
 
-      {/* Main Home Content */}
-      <div className="p-8 max-w-5xl mx-auto w-full space-y-6">
-        {/* Hero Status Banner */}
-        <div className="p-6 rounded-2xl bg-[#111520] border border-[#202736] flex items-center justify-between shadow-sm">
-          <div className="space-y-1.5 max-w-xl">
-            <div className="flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full ${isDeckMode ? 'bg-[#3B82F6]' : 'bg-[#64748B]'}`} />
-              <span className="text-xs font-bold uppercase tracking-wider text-[#3B82F6]">
-                {isDeckMode ? 'Stream Deck Mode is Active' : 'Normal Keyboard Mode is Active'}
+      {/* Single-Viewport Dashboard Container (Fits without vertical scrolling) */}
+      <div className="flex-1 min-h-0 p-4 max-w-6xl mx-auto w-full flex flex-col gap-3 overflow-hidden">
+        {/* Compact Hero Status Strip */}
+        <div className="py-3.5 px-5 rounded-2xl bg-[#111520] border border-[#202736] flex items-center justify-between gap-4 shrink-0">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 mb-0.5">
+              <span className={`w-2 h-2 rounded-full ${isDeckMode ? 'bg-[#3B82F6]' : 'bg-[#64748B]'}`} />
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#3B82F6]">
+                {isDeckMode ? 'Stream Deck Mode Active' : 'Normal Keyboard Mode Active'}
               </span>
             </div>
-            <h2 className="text-xl font-bold text-[#F8FAFC]">
-              {isDeckMode
-                ? 'Your numeric keypad is running as a Stream Deck'
-                : 'Your numeric keypad functions as a normal number pad'}
-            </h2>
-            <p className="text-xs text-[#94A3B8] leading-relaxed">
-              {isDeckMode
-                ? 'Press any numpad key to trigger your mapped applications, media shortcuts, and macros.'
-                : 'Toggle Deck Mode whenever you want to activate your custom action bindings.'}
-            </p>
+
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <TextAnimate
+                as="h2"
+                animation="fadeIn"
+                by="word"
+                startOnView={false}
+                duration={0.24}
+                className="text-base font-bold text-[#F8FAFC]"
+              >
+                {isDeckMode
+                  ? 'Your numpad is running as a Stream Deck'
+                  : 'Your numpad works as a normal keypad'}
+              </TextAnimate>
+
+              <div className="text-xs hidden lg:block">
+                <WordRoll
+                  lead="Ready for"
+                  words={['Stream Decking', 'Audio Mixing', 'Quick Macros', 'Live HUDs']}
+                />
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-col gap-2 shrink-0">
-            <button
-              onClick={onNavigateToDeck}
-              className="py-2.5 px-4 rounded-xl bg-[#2563EB] hover:bg-[#3B82F6] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-            >
-              <LayoutGrid size={15} />
-              <span>Open My Deck</span>
-              <ArrowRight size={14} />
-            </button>
-            <button
-              onClick={onToggleDeckMode}
-              className="py-2 px-4 rounded-xl bg-[#182030] hover:bg-[#202B40] text-[#E2E8F0] text-xs font-semibold border border-[#2B3A54] flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Power size={13} />
-              <span>{isDeckMode ? 'Switch to Normal Mode' : 'Activate Deck Mode'}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onNavigateToDeck}
+            className="py-2 px-4 rounded-xl bg-[#2563EB] hover:bg-[#3B82F6] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+          >
+            <LayoutGrid size={14} />
+            <span>Open My Deck</span>
+            <ArrowRight size={13} />
+          </button>
         </div>
 
-        {/* Status Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Active Profile Card */}
-          <div className="p-5 rounded-xl bg-[#10141D] border border-[#1E2534] flex flex-col justify-between space-y-4">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">Active Profile</span>
-                <span className="px-2 py-0.5 rounded bg-[#182030] text-[#3B82F6] border border-[#28364E] text-[10px] font-bold">
-                  {configuredKeyCount} of 17 configured
-                </span>
+        {/* Single-Row 4-Column Magic UI Bento Cards */}
+        <BentoGrid className="md:grid-cols-4 auto-rows-[112px] gap-3 shrink-0">
+          <BentoCard
+            name={`Active: ${activeProfile.name}`}
+            Icon={LayoutGrid}
+            description={`${configuredKeyCount}/17 active keys • ${totalBindings} total`}
+            cta="Edit My Deck"
+            onAction={onNavigateToDeck}
+            badge={
+              <span className="px-2 py-0.5 rounded-md bg-[#182030] border border-[#28364E] text-[10px] font-bold text-[#3B82F6]">
+                <NumberTicker value={configuredKeyCount} /> / 17
+              </span>
+            }
+          />
+
+          <BentoCard
+            name="Keypad Hardware"
+            Icon={Keyboard}
+            description={
+              connectedKeyboards.length > 0
+                ? `${connectedKeyboards.length} keyboard device(s) detected`
+                : 'Plug & play USB or laptop numpad'
+            }
+            cta="Setup Keys"
+            onAction={onOpenCalibration}
+            badge={
+              <span className="flex items-center gap-1 text-[10px] text-[#65C991] font-semibold">
+                <CheckCircle2 size={11} />
+                <NumberTicker value={Math.max(connectedKeyboards.length, 1)} className="text-[#65C991]" />
+              </span>
+            }
+          />
+
+          <BentoCard
+            name="Virtual GoXLR Audio"
+            Icon={Sliders}
+            description="Volume sliders for Spotify, Discord & games"
+            cta="Open Mixer"
+            onAction={() => (onNavigateToMixer ? onNavigateToMixer() : onNavigateToDeck())}
+          />
+
+          <BentoCard
+            name="Smart HUD & Link"
+            Icon={MonitorSmartphone}
+            description={`HUD: ${hudMode} • Phone: ${linkRunning ? 'Live' : 'Standby'}`}
+            cta="Configure"
+            onAction={() => (onNavigateToHud ? onNavigateToHud() : onNavigateToSettings())}
+          />
+        </BentoGrid>
+
+        {/* Bottom Structured Row: Fits remaining height cleanly with zero scrolling */}
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <div className="lg:col-span-5 p-4 rounded-2xl bg-[#0D1017] border border-[#1E2534] flex flex-col justify-between min-h-0">
+            <div className="w-full flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#F4F6FA]">
+                  Profile Explorer
+                </h3>
+                <p className="text-[11px] text-[#64748B]">
+                  Drag cards or click to switch profile
+                </p>
               </div>
-              <h3 className="text-base font-bold text-[#F1F5F9] mb-1">{activeProfile.name}</h3>
-              <p className="text-xs text-[#94A3B8]">
-                Switch profiles to change your button layout for gaming, coding, editing, or everyday tasks.
-              </p>
+              <span className="text-[11px] font-bold text-[#397BFF] font-mono">
+                <NumberTicker value={profiles.length} className="text-[#397BFF]" /> Profiles
+              </span>
             </div>
 
-            <div className="pt-2 border-t border-[#1C2331] flex items-center justify-between">
-              <select
-                value={activeProfile.id}
-                onChange={(e) => onSelectProfile(e.target.value)}
-                className="bg-[#151A26] border border-[#263042] rounded-lg px-2.5 py-1 text-xs font-medium text-[#E2E8F0] cursor-pointer focus:outline-none"
-              >
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                onClick={onNavigateToDeck}
-                className="text-xs font-semibold text-[#3B82F6] hover:text-[#60A5FA] flex items-center gap-1 cursor-pointer"
-              >
-                <span>Edit Deck</span>
-                <ArrowRight size={13} />
-              </button>
+            <div className="flex-1 min-h-0 flex items-center justify-center pt-1">
+              <SwipeDeck items={swipeItems} onApply={(item) => onSelectProfile(item.id)} />
             </div>
           </div>
 
-          {/* Keypad Input Status Card */}
-          <div className="p-5 rounded-xl bg-[#10141D] border border-[#1E2534] flex flex-col justify-between space-y-4">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">Input Engine</span>
-                <span className="flex items-center gap-1 text-[11px] text-[#10B981] font-semibold">
-                  <CheckCircle2 size={12} />
-                  <span>Ready</span>
-                </span>
+          <div className="lg:col-span-7 p-4 rounded-2xl bg-[#0D1017] border border-[#1E2534] flex flex-col min-h-0 space-y-3">
+            <div className="flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#F4F6FA]">
+                  Core Capabilities
+                </h3>
+                <p className="text-[11px] text-[#64748B]">
+                  Click any card to expand details and launch
+                </p>
               </div>
-              <h3 className="text-base font-bold text-[#F1F5F9] mb-1">Standard Windows Numpad</h3>
-              <p className="text-xs text-[#94A3B8]">
-                Built-in laptop numeric keypads and external USB keypads work out of the box with zero setup required.
-              </p>
+              <span className="text-[11px] text-[#626D7E]">Esc to collapse</span>
             </div>
 
-            <div className="pt-2 border-t border-[#1C2331] flex items-center justify-between">
-              <span className="text-[11px] text-[#64748B]">Optional Calibration</span>
-              <button
-                onClick={onOpenCalibration}
-                className="text-xs font-semibold text-[#3B82F6] hover:text-[#60A5FA] cursor-pointer"
-              >
-                Calibrate Keypad
-              </button>
-            </div>
-          </div>
-
-          {/* Safety & Controls Card */}
-          <div className="p-5 rounded-xl bg-[#10141D] border border-[#1E2534] flex flex-col justify-between space-y-4">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">Fail-Safe</span>
-                <span className="flex items-center gap-1 text-[11px] text-[#10B981] font-semibold">
-                  <ShieldCheck size={13} />
-                  <span>Enabled</span>
-                </span>
-              </div>
-              <h3 className="text-base font-bold text-[#F1F5F9] mb-1">Triple-ESC Disarm</h3>
-              <p className="text-xs text-[#94A3B8]">
-                Press the Escape key three times quickly anytime to instantly disarm Deck Mode and restore normal keyboard input.
-              </p>
-            </div>
-
-            <div className="pt-2 border-t border-[#1C2331] flex items-center justify-between">
-              <span className="text-[11px] text-[#64748B]">Preferences</span>
-              <button
-                onClick={onNavigateToSettings}
-                className="text-xs font-semibold text-[#3B82F6] hover:text-[#60A5FA] flex items-center gap-1 cursor-pointer"
-              >
-                <span>Settings</span>
-                <ArrowRight size={13} />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Quick Instructions / Feature Guide */}
-        <div className="space-y-3 pt-2">
-          <span className="text-xs font-bold text-[#64748B] uppercase tracking-wider block">
-            How NumDeck Works
-          </span>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="p-4 rounded-xl bg-[#0D1017] border border-[#1C222E] space-y-1.5">
-              <span className="text-xs font-bold text-[#F1F5F9] block">1. Switch Between Modes</span>
-              <p className="text-xs text-[#94A3B8] leading-relaxed">
-                Toggle Deck Mode on when you are streaming, gaming, or working. Switch back to Normal Mode whenever you need regular numbers.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-[#0D1017] border border-[#1C222E] space-y-1.5">
-              <span className="text-xs font-bold text-[#F1F5F9] block">2. Assign Custom Actions</span>
-              <p className="text-xs text-[#94A3B8] leading-relaxed">
-                Open My Deck and click any key to bind applications, website URLs, hotkey combos, volume controls, or frequently typed text snippets.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-[#0D1017] border border-[#1C222E] space-y-1.5">
-              <span className="text-xs font-bold text-[#F1F5F9] block">3. Separate Profiles</span>
-              <p className="text-xs text-[#94A3B8] leading-relaxed">
-                Organize your decks by activity—General, Coding, Gaming, Streaming, and Video Editing—each with its own 17-key layout.
-              </p>
+            <div className="flex-1 min-h-0 flex items-center">
+              <ExpandCardList items={expandItems} />
             </div>
           </div>
         </div>

@@ -29,6 +29,10 @@ import { CalibrationWizard } from './components/CalibrationWizard';
 import { ActionModal } from './components/ActionModal';
 import { ProfilesModal } from './components/ProfilesModal';
 import { OnboardingModal } from './components/OnboardingModal';
+import NotificationStack, { type StackNotification } from './components/ui/notification-stack';
+import { LoaderOne } from './components/ui/loader';
+import { applyTheme } from './themes';
+import { ShieldAlert, Keyboard, CheckCircle2, Layers, Power } from 'lucide-react';
 
 const DEFAULT_HUD_SETTINGS: HudSettings = {
   mode: 'Peek',
@@ -61,6 +65,8 @@ const MOCK_DATA: AppData = {
     minimize_to_tray: false,
     hud: DEFAULT_HUD_SETTINGS,
     link: DEFAULT_LINK_SETTINGS,
+    theme_id: 'midnight',
+    keypad_density: 'cozy',
   },
   calibration: {
     signatures: {
@@ -179,13 +185,34 @@ export const App: React.FC = () => {
   const [isTargetDeviceConnected, setIsTargetDeviceConnected] = useState<boolean>(true);
   const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null);
 
-  // Modals
+  // Modals & Live Feeds
   const [isActionModalOpen, setIsActionModalOpen] = useState(false);
   const [isProfilesModalOpen, setIsProfilesModalOpen] = useState(false);
   const [isCalibrationOpen, setIsCalibrationOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
-  const [bannerNotice, setBannerNotice] = useState<string | null>(null);
+  const [notifications, setNotifications] = useState<StackNotification[]>([]);
+  const [recentTriggers, setRecentTriggers] = useState<Array<{ id: string; keyId: string; label: string; time: string }>>([]);
   const [copiedAssignment, setCopiedAssignment] = useState<Omit<KeyAssignment, 'key_id'> | null>(null);
+
+  const pushNotification = (app: string, title: string, body: string, icon?: React.ReactNode) => {
+    const id = `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setNotifications((prev) => [
+      {
+        id,
+        app,
+        title,
+        body,
+        time,
+        icon: icon || (
+          <span className="flex size-7 items-center justify-center rounded-lg bg-[#182030] border border-[#2B3A54] text-[#397BFF]">
+            <Power className="size-3.5" />
+          </span>
+        ),
+      },
+      ...prev.slice(0, 5),
+    ]);
+  };
 
   const refreshConnectedKeyboards = async () => {
     try {
@@ -267,12 +294,32 @@ export const App: React.FC = () => {
     const setupListeners = async () => {
       unlistenMode = await listen<boolean>('deck-mode-changed', (e) => {
         setIsDeckMode(e.payload);
+        pushNotification(
+          'Mode',
+          e.payload ? 'Deck Mode Activated' : 'Normal Mode Restored',
+          e.payload
+            ? 'Numpad keys are now executing mapped actions.'
+            : 'Physical numpad restored to standard number input.',
+          <span className={`flex size-7 items-center justify-center rounded-lg border ${e.payload ? 'bg-[#397BFF]/20 border-[#397BFF]/40 text-[#397BFF]' : 'bg-[#191E28] border-[#252C39] text-[#929CAC]'}`}>
+            <Power className="size-3.5" />
+          </span>
+        );
       });
 
       unlistenTriggered = await listen<string>('deck-key-triggered', (e) => {
         const keyId = e.payload;
         setActiveTriggeredKeyId(keyId);
         setTimeout(() => setActiveTriggeredKeyId(null), 250);
+
+        setRecentTriggers((prev) => [
+          {
+            id: `trig_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+            keyId,
+            label: keyId.replace('numpad_', 'Numpad '),
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          },
+          ...prev.slice(0, 9),
+        ]);
 
         // Sound feedback
         if (appData?.settings.sound_feedback) {
@@ -282,10 +329,21 @@ export const App: React.FC = () => {
 
       unlistenProfile = await listen<string>('profile-switched', (e) => {
         if (appData) {
+          const target = appData.profiles.find((p) => p.id === e.payload);
           setAppData({
             ...appData,
             settings: { ...appData.settings, active_profile_id: e.payload },
           });
+          if (target) {
+            pushNotification(
+              'Profile',
+              `Switched to ${target.name}`,
+              target.app_association ? `Matched active app (${target.app_association})` : 'Active profile changed',
+              <span className="flex size-7 items-center justify-center rounded-lg bg-[#8B5CF6]/20 border border-[#8B5CF6]/40 text-[#8B5CF6]">
+                <Layers className="size-3.5" />
+              </span>
+            );
+          }
         }
       });
 
@@ -326,8 +384,14 @@ export const App: React.FC = () => {
 
       unlistenEmergency = await listen('emergency-reset', () => {
         setIsDeckMode(false);
-        setBannerNotice('Emergency Disarm: Deck Mode deactivated.');
-        setTimeout(() => setBannerNotice(null), 5000);
+        pushNotification(
+          'Safety',
+          'Emergency Disarm Triggered',
+          'Triple-Escape deactivated Deck Mode cleanly.',
+          <span className="flex size-7 items-center justify-center rounded-lg bg-[#ED7777]/20 border border-[#ED7777]/40 text-[#ED7777]">
+            <ShieldAlert className="size-3.5" />
+          </span>
+        );
       });
 
       unlistenProfilesUpdated = await listen<Profile[]>('profiles-updated', (e) => {
@@ -351,8 +415,14 @@ export const App: React.FC = () => {
           invoke('save_settings', { settings: updated.settings });
           return updated;
         });
-        setBannerNotice(`Target keyboard isolated: ${detected.name}`);
-        setTimeout(() => setBannerNotice(null), 5000);
+        pushNotification(
+          'Hardware',
+          'Target Keypad Isolated',
+          `Bound physical intercept to ${detected.name}`,
+          <span className="flex size-7 items-center justify-center rounded-lg bg-[#65C991]/20 border border-[#65C991]/40 text-[#65C991]">
+            <Keyboard className="size-3.5" />
+          </span>
+        );
       });
     };
 
@@ -523,7 +593,8 @@ export const App: React.FC = () => {
     }
 
     await handleSaveProfiles(updatedProfiles);
-    setIsActionModalOpen(false);
+    pushNotification('Deck', 'Key Saved', `Saved "${assignment.label}" on ${assignment.key_id.replace('numpad_', 'Numpad ')}`);
+    window.setTimeout(() => setIsActionModalOpen(false), 650);
   };
 
   // Remove key assignment
@@ -554,12 +625,24 @@ export const App: React.FC = () => {
   const handleTestAction = async (action: ActionConfig) => {
     try {
       await invoke('test_action', { action });
-      setBannerNotice(`Action triggered: ${action.type}`);
-      setTimeout(() => setBannerNotice(null), 3000);
+      pushNotification(
+        'Action',
+        'Action Executed',
+        `Triggered ${action.type} cleanly`,
+        <span className="flex size-7 items-center justify-center rounded-lg bg-[#65C991]/20 border border-[#65C991]/40 text-[#65C991]">
+          <CheckCircle2 className="size-3.5" />
+        </span>
+      );
     } catch (err) {
       console.error('Action execution failed:', err);
-      setBannerNotice(`Action failed: ${err}`);
-      setTimeout(() => setBannerNotice(null), 4000);
+      pushNotification(
+        'Action',
+        'Action Failed',
+        String(err),
+        <span className="flex size-7 items-center justify-center rounded-lg bg-[#ED7777]/20 border border-[#ED7777]/40 text-[#ED7777]">
+          <ShieldAlert className="size-3.5" />
+        </span>
+      );
     }
   };
 
@@ -569,9 +652,15 @@ export const App: React.FC = () => {
     try {
       await invoke('save_calibration', { calibration: newCal });
       setAppData({ ...appData, calibration: newCal });
-      setIsCalibrationOpen(false);
-      setBannerNotice('Keypad calibration updated successfully.');
-      setTimeout(() => setBannerNotice(null), 3000);
+      pushNotification(
+        'Hardware',
+        'Calibration Saved',
+        'Physical key signatures updated.',
+        <span className="flex size-7 items-center justify-center rounded-lg bg-[#65C991]/20 border border-[#65C991]/40 text-[#65C991]">
+          <CheckCircle2 className="size-3.5" />
+        </span>
+      );
+      window.setTimeout(() => setIsCalibrationOpen(false), 650);
     } catch (err) {
       console.error('Failed to save calibration:', err);
     }
@@ -585,17 +674,20 @@ export const App: React.FC = () => {
         setAppData({ ...appData, calibration: def });
       }
       setIsCalibrationOpen(false);
-      setBannerNotice('Keypad calibration restored to defaults.');
-      setTimeout(() => setBannerNotice(null), 3000);
+      pushNotification('Hardware', 'Calibration Reset', 'Restored factory default key signatures.');
     } catch (err) {
       console.error('Failed to reset calibration:', err);
     }
   };
 
+  useEffect(() => {
+    applyTheme(appData?.settings.theme_id, appData?.settings.keypad_density || 'cozy');
+  }, [appData?.settings.theme_id, appData?.settings.keypad_density]);
+
   if (!appData) {
     return (
-      <div className="h-screen w-screen bg-[#08090C] flex flex-col items-center justify-center text-[#F4F6FA] select-none">
-        <div className="w-8 h-8 border-2 border-[#3B82F6] border-t-transparent rounded-full mb-3" />
+      <div className="h-screen w-screen bg-[#08090C] flex flex-col items-center justify-center text-[#F4F6FA] select-none gap-4">
+        <LoaderOne />
         <span className="text-xs font-semibold text-[#94A3B8]">Loading NumDeck...</span>
       </div>
     );
@@ -616,8 +708,7 @@ export const App: React.FC = () => {
         color: selectedAssignment.color,
         action: selectedAssignment.action,
       });
-      setBannerNotice(`Copied action "${selectedAssignment.label}"`);
-      setTimeout(() => setBannerNotice(null), 2500);
+      pushNotification('Deck', 'Action Copied', `Copied "${selectedAssignment.label}" to clipboard`);
     }
   };
 
@@ -627,8 +718,7 @@ export const App: React.FC = () => {
         key_id: selectedKeyId,
         ...copiedAssignment,
       });
-      setBannerNotice(`Pasted "${copiedAssignment.label}" to key`);
-      setTimeout(() => setBannerNotice(null), 2500);
+      pushNotification('Deck', 'Action Pasted', `Applied "${copiedAssignment.label}" to selected key`);
     }
   };
 
@@ -641,9 +731,6 @@ export const App: React.FC = () => {
         isDeckMode={isDeckMode}
         onToggleDeckMode={handleToggleDeckMode}
         activeProfileName={currentProfile?.name || 'General'}
-        hudMode={appData.settings.hud?.mode || 'Peek'}
-        linkRunning={!!linkStatus?.running}
-        linkClients={linkStatus?.connected_clients || 0}
       />
 
       {/* Main Content Area */}
@@ -651,14 +738,18 @@ export const App: React.FC = () => {
         {currentTab === 'home' && (
           <HomeView
             isDeckMode={isDeckMode}
-            onToggleDeckMode={handleToggleDeckMode}
             numLockOn={numLockOn}
             activeProfile={currentProfile}
             profiles={appData.profiles}
             onSelectProfile={handleSelectProfile}
             onNavigateToDeck={() => setCurrentTab('deck')}
             onNavigateToSettings={() => setCurrentTab('settings')}
+            onNavigateToMixer={() => setCurrentTab('mixer')}
+            onNavigateToHud={() => setCurrentTab('hud')}
             onOpenCalibration={() => setIsCalibrationOpen(true)}
+            connectedKeyboards={connectedKeyboards}
+            hudMode={appData.settings.hud?.mode || 'Peek'}
+            linkRunning={!!linkStatus?.running}
           />
         )}
 
@@ -669,7 +760,6 @@ export const App: React.FC = () => {
             onSaveProfiles={handleSaveProfiles}
             onSelectProfile={handleSelectProfile}
             onSwitchLayer={handleSwitchLayer}
-            onNavigateToDeck={() => setCurrentTab('deck')}
           />
         )}
 
@@ -705,36 +795,22 @@ export const App: React.FC = () => {
                   settings: { ...appData.settings, active_folder_id: undefined },
                 });
               }}
-              isDeckMode={isDeckMode}
-              onToggleDeckMode={handleToggleDeckMode}
+              targetKeyboardDevice={appData.settings.target_keyboard_device}
+              connectedKeyboards={connectedKeyboards}
+              isTargetConnected={isTargetDeviceConnected}
+              onJumpToKey={(kId, layerIdx) => {
+                setCurrentTab('deck');
+                if (layerIdx !== activeLayer) void handleSwitchLayer(layerIdx);
+                setSelectedKeyId(kId);
+              }}
+              assignments={currentAssignments}
+              layerAAssignments={currentProfile?.keys || {}}
+              layerBAssignments={currentProfile?.layer_b_keys || {}}
+              recentTriggers={recentTriggers}
               numLockOn={numLockOn}
               isCalibrated={!!appData.calibration?.is_completed}
               onOpenCalibration={() => setIsCalibrationOpen(true)}
-              targetKeyboardDevice={appData.settings.target_keyboard_device}
-              connectedKeyboards={connectedKeyboards}
-              activeLayer={activeLayer}
-              onSwitchLayer={handleSwitchLayer}
-              globalHotkey={appData.settings.global_hotkey}
-              onOpenSettings={() => setCurrentTab('settings')}
-              isTargetConnected={isTargetDeviceConnected}
-              hudMode={appData.settings.hud?.mode || 'Peek'}
-              linkRunning={!!linkStatus?.running}
-              linkClients={linkStatus?.connected_clients || 0}
-              onOpenHudAndLink={() => setCurrentTab('hud')}
             />
-
-            {/* Notification Banner */}
-            {bannerNotice && (
-              <div className="bg-[#1D4ED8]/20 border-b border-[#3B82F6]/40 text-[#F1F5F9] px-6 py-2 text-xs font-semibold flex items-center justify-between shrink-0">
-                <span>{bannerNotice}</span>
-                <button
-                  onClick={() => setBannerNotice(null)}
-                  className="text-[#94A3B8] hover:text-white text-xs ml-4 cursor-pointer"
-                >
-                  Dismiss
-                </button>
-              </div>
-            )}
 
             {/* Deck Surface & Property Inspector */}
             <div className="flex-1 flex h-[calc(100vh-3.5rem)] overflow-hidden">
@@ -780,14 +856,18 @@ export const App: React.FC = () => {
             isDetectingKeyboard={isDetectingKeyboard}
             onStartDetectingKeyboard={handleStartDetectingKeyboard}
             onStopDetectingKeyboard={handleStopDetectingKeyboard}
-            isDeckMode={isDeckMode}
-            onToggleDeckMode={handleToggleDeckMode}
             onTestEmergencyDisarm={async () => {
               try {
                 await invoke('set_engine_mode', { mode: 'Normal' });
                 setIsDeckMode(false);
-                setBannerNotice('Emergency Disarm: Deck Mode deactivated.');
-                setTimeout(() => setBannerNotice(null), 4000);
+                pushNotification(
+                  'Safety',
+                  'Test Disarm Triggered',
+                  'Emergency reset verified cleanly.',
+                  <span className="flex size-7 items-center justify-center rounded-lg bg-[#ED7777]/20 border border-[#ED7777]/40 text-[#ED7777]">
+                    <ShieldAlert className="size-3.5" />
+                  </span>
+                );
               } catch (e) {
                 console.error(e);
               }
@@ -796,6 +876,19 @@ export const App: React.FC = () => {
           />
         )}
       </div>
+
+      {/* Kokonut UI Notification Stack — Live App Event Feed */}
+      {notifications.length > 0 && (
+        <div className="fixed bottom-4 right-4 z-40">
+          <NotificationStack
+            notifications={notifications}
+            onDismiss={(id) =>
+              setNotifications((prev) => prev.filter((item) => item.id !== id))
+            }
+            onClearAll={() => setNotifications([])}
+          />
+        </div>
+      )}
 
       {/* Action Configuration Modal */}
       {isActionModalOpen && selectedKeyId && (

@@ -150,6 +150,8 @@ export interface AppSettings {
   active_layer?: number;
   hud?: HudSettings;
   link?: LinkSettings;
+  theme_id?: string;
+  keypad_density?: 'cozy' | 'compact';
 }
 
 export interface CalibrationProfile {

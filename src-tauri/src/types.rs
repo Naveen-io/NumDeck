@@ -604,6 +604,10 @@ pub struct AppSettings {
     pub hud: HudSettings,
     #[serde(default)]
     pub link: LinkSettings,
+    #[serde(default)]
+    pub theme_id: Option<String>,
+    #[serde(default)]
+    pub keypad_density: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -622,6 +626,8 @@ impl Default for AppSettings {
             active_layer: 0,
             hud: HudSettings::default(),
             link: LinkSettings::default(),
+            theme_id: Some("midnight".to_string()),
+            keypad_density: Some("cozy".to_string()),
         }
     }
 }

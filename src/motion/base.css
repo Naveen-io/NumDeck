@@ -1,0 +1,24 @@
+/* DesignBookmark shared grainy swatch surfaces adapted for NumDeck cards */
+[data-av] {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    radial-gradient(70% 70% at var(--p1, 12% 10%), var(--av-l, #60A5FA) 0, transparent 70%),
+    radial-gradient(60% 60% at var(--p2, 92% 8%), var(--av-p, #93C5FD) 0, transparent 70%),
+    radial-gradient(75% 75% at var(--p3, 88% 96%), var(--av-b, #1D4ED8) 0, transparent 72%),
+    var(--av-a, #397BFF) !important;
+  background-blend-mode: overlay, normal, normal, normal, normal !important;
+}
+
+[data-av="1"] { --av-l: #60a5fa; --av-a: #2563eb; --av-b: #1e3a8a; --av-p: #93c5fd; --p1: 12% 10%; --p2: 92% 8%; --p3: 88% 96%; }
+[data-av="2"] { --av-l: #818cf8; --av-a: #4f46e5; --av-b: #312e81; --av-p: #a5b4fc; --p1: 95% 65%; --p2: 34% 95%; --p3: -5% 29%; }
+[data-av="3"] { --av-l: #34d399; --av-a: #059669; --av-b: #064e3b; --av-p: #6ee7b7; --p1: 65% -2%; --p2: 95% 65%; --p3: 29% 95%; }
+[data-av="4"] { --av-l: #fbbf24; --av-a: #d97706; --av-b: #78350f; --av-p: #fde68a; --p1: 34% 95%; --p2: -7% 34%; --p3: 70% -5%; }
+[data-av="5"] { --av-l: #c084fc; --av-a: #7c3aed; --av-b: #4c1d95; --av-p: #ddd6fe; --p1: 88% 90%; --p2: 8% 92%; --p3: 12% 4%; }
+[data-av="6"] { --av-l: #38bdf8; --av-a: #0284c7; --av-b: #0c4a6e; --av-p: #7dd3fc; --p1: 90% 12%; --p2: 92% 92%; --p3: 4% 88%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .db-reduce-hide {
+    transition: none !important;
+    animation: none !important;
+  }
+}
