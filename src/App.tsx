@@ -8,7 +8,10 @@ import {
   Profile, 
   domEventToNumpadKeyId, 
   NavTab,
-  KeyboardDeviceInfo 
+  KeyboardDeviceInfo,
+  HudSettings,
+  LinkSettings,
+  LinkStatus
 } from './types';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -19,11 +22,31 @@ import { TopBar } from './components/TopBar';
 import { NumpadDeck } from './components/NumpadDeck';
 import { KeyInspector } from './components/KeyInspector';
 import { HomeView } from './components/HomeView';
+import { AudioMixerView } from './components/AudioMixerView';
+import { HudAndLinkView } from './components/HudAndLinkView';
 import { SettingsView } from './components/SettingsView';
 import { CalibrationWizard } from './components/CalibrationWizard';
 import { ActionModal } from './components/ActionModal';
 import { ProfilesModal } from './components/ProfilesModal';
 import { OnboardingModal } from './components/OnboardingModal';
+
+const DEFAULT_HUD_SETTINGS: HudSettings = {
+  mode: 'Peek',
+  dock_position: 'bottom_right',
+  opacity: 0.92,
+  scale: 1.0,
+  peek_duration_ms: 2200,
+  click_through: false,
+  show_volume_osd: true,
+};
+
+const DEFAULT_LINK_SETTINGS: LinkSettings = {
+  enabled: false,
+  port: 3789,
+  require_pin: true,
+  pin: '4829',
+  allow_touch_trigger: true,
+};
 
 const MOCK_DATA: AppData = {
   version: 1,
@@ -34,6 +57,8 @@ const MOCK_DATA: AppData = {
     sound_feedback: true,
     run_at_startup: false,
     minimize_to_tray: false,
+    hud: DEFAULT_HUD_SETTINGS,
+    link: DEFAULT_LINK_SETTINGS,
   },
   calibration: {
     signatures: {
@@ -150,6 +175,7 @@ export const App: React.FC = () => {
   const [isDetectingKeyboard, setIsDetectingKeyboard] = useState<boolean>(false);
   const [activeLayer, setActiveLayer] = useState<number>(0);
   const [isTargetDeviceConnected, setIsTargetDeviceConnected] = useState<boolean>(true);
+  const [linkStatus, setLinkStatus] = useState<LinkStatus | null>(null);
 
   // Modals
   const [isActionModalOpen, setIsActionModalOpen] = useState(false);
@@ -201,6 +227,8 @@ export const App: React.FC = () => {
         const currentLayer = await invoke<number>('get_active_layer').catch(() => data.settings.active_layer || 0);
         setActiveLayer(currentLayer);
 
+        invoke<LinkStatus>('get_link_status').then(setLinkStatus).catch(() => {});
+
         await refreshConnectedKeyboards();
 
         // Show onboarding only if never seen / completed
@@ -231,6 +259,8 @@ export const App: React.FC = () => {
     let unlistenLayerChanged: (() => void) | undefined;
     let unlistenDevicesChanged: (() => void) | undefined;
     let unlistenTargetStatus: (() => void) | undefined;
+    let unlistenHudChanged: (() => void) | undefined;
+    let unlistenLinkStatus: (() => void) | undefined;
 
     const setupListeners = async () => {
       unlistenMode = await listen<boolean>('deck-mode-changed', (e) => {
@@ -271,6 +301,16 @@ export const App: React.FC = () => {
 
       unlistenTargetStatus = await listen<boolean>('target-device-status', (e) => {
         setIsTargetDeviceConnected(e.payload);
+      });
+
+      unlistenHudChanged = await listen<HudSettings>('hud-settings-changed', (e) => {
+        setAppData((prev) =>
+          prev ? { ...prev, settings: { ...prev.settings, hud: e.payload } } : prev
+        );
+      });
+
+      unlistenLinkStatus = await listen<LinkStatus>('link-status-changed', (e) => {
+        setLinkStatus(e.payload);
       });
 
       unlistenFolder = await listen<string | undefined>('folder-changed', (e) => {
@@ -332,6 +372,8 @@ export const App: React.FC = () => {
       if (unlistenLayerChanged) unlistenLayerChanged();
       if (unlistenDevicesChanged) unlistenDevicesChanged();
       if (unlistenTargetStatus) unlistenTargetStatus();
+      if (unlistenHudChanged) unlistenHudChanged();
+      if (unlistenLinkStatus) unlistenLinkStatus();
       if (unlistenFolder) unlistenFolder();
       if (unlistenEmergency) unlistenEmergency();
       if (unlistenProfilesUpdated) unlistenProfilesUpdated();
@@ -590,13 +632,16 @@ export const App: React.FC = () => {
 
   return (
     <div className="flex h-screen w-screen bg-[#08090C] text-[#F1F5F9] overflow-hidden select-none">
-      {/* 3-Tab Stream Deck Sidebar */}
+      {/* Stream Deck Navigation Sidebar */}
       <Sidebar
         currentTab={currentTab}
         onSelectTab={(tab) => setCurrentTab(tab)}
         isDeckMode={isDeckMode}
         onToggleDeckMode={handleToggleDeckMode}
         activeProfileName={currentProfile?.name || 'General'}
+        hudMode={appData.settings.hud?.mode || 'Peek'}
+        linkRunning={!!linkStatus?.running}
+        linkClients={linkStatus?.connected_clients || 0}
       />
 
       {/* Main Content Area */}
@@ -612,6 +657,34 @@ export const App: React.FC = () => {
             onNavigateToDeck={() => setCurrentTab('deck')}
             onNavigateToSettings={() => setCurrentTab('settings')}
             onOpenCalibration={() => setIsCalibrationOpen(true)}
+          />
+        )}
+
+        {currentTab === 'mixer' && (
+          <AudioMixerView
+            profiles={appData.profiles}
+            activeProfileId={appData.settings.active_profile_id}
+            onSaveProfiles={handleSaveProfiles}
+            onSelectProfile={handleSelectProfile}
+            onSwitchLayer={handleSwitchLayer}
+            onNavigateToDeck={() => setCurrentTab('deck')}
+          />
+        )}
+
+        {currentTab === 'hud' && (
+          <HudAndLinkView
+            hudSettings={appData.settings.hud || DEFAULT_HUD_SETTINGS}
+            linkSettings={appData.settings.link || DEFAULT_LINK_SETTINGS}
+            onUpdateHudSettings={async (hud) => {
+              setAppData({ ...appData, settings: { ...appData.settings, hud } });
+              await invoke('set_hud_settings', { hud });
+            }}
+            onUpdateLinkSettings={async (link) => {
+              setAppData({ ...appData, settings: { ...appData.settings, link } });
+              const status = await invoke<LinkStatus>('set_link_settings', { link });
+              setLinkStatus(status);
+              return status;
+            }}
           />
         )}
 
@@ -642,6 +715,10 @@ export const App: React.FC = () => {
               globalHotkey={appData.settings.global_hotkey}
               onOpenSettings={() => setCurrentTab('settings')}
               isTargetConnected={isTargetDeviceConnected}
+              hudMode={appData.settings.hud?.mode || 'Peek'}
+              linkRunning={!!linkStatus?.running}
+              linkClients={linkStatus?.connected_clients || 0}
+              onOpenHudAndLink={() => setCurrentTab('hud')}
             />
 
             {/* Notification Banner */}

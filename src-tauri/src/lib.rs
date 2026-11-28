@@ -1,12 +1,17 @@
 pub mod actions;
+pub mod audio;
 pub mod config;
+pub mod hud;
 pub mod icons;
 pub mod keyboard;
+pub mod link_server;
 pub mod types;
 
 use actions::ActionExecutor;
 use config::ConfigManager;
+use hud::HudController;
 use keyboard::KeyboardEngine;
+use link_server::LinkServer;
 use parking_lot::RwLock;
 use tauri::{
     command,
@@ -111,6 +116,8 @@ pub struct AppContext {
     pub engine: RwLock<Option<KeyboardEngine>>,
     pub config_manager: ConfigManager,
     pub data: RwLock<AppData>,
+    pub hud_ctrl: RwLock<Option<HudController>>,
+    pub link_server: RwLock<Option<LinkServer>>,
 }
 
 #[command]
@@ -142,9 +149,19 @@ fn set_engine_mode(
         log::info!("Engine mode set to: {:?}", mode);
     }
     if mode != EngineMode::Calibrating {
-        let mut data = context.data.write();
-        data.settings.deck_mode = mode == EngineMode::Deck;
-        let _ = context.config_manager.save(&data);
+        {
+            let mut data = context.data.write();
+            data.settings.deck_mode = mode == EngineMode::Deck;
+            let _ = context.config_manager.save(&data);
+        }
+        if mode == EngineMode::Deck {
+            if let Some(hud) = context.hud_ctrl.read().as_ref() {
+                hud.wake_for_key();
+            }
+        }
+        if let Some(link) = context.link_server.read().as_ref() {
+            link.broadcast_current_state();
+        }
     }
     Ok(())
 }
@@ -178,7 +195,14 @@ fn set_active_profile(
             *engine.state().base_profile_id.write() = profile_id.clone();
         }
         let _ = context.config_manager.save(&data);
+        drop(data);
         let _ = app.emit("profile-switched", profile_id);
+        if let Some(hud) = context.hud_ctrl.read().as_ref() {
+            hud.wake_for_key();
+        }
+        if let Some(link) = context.link_server.read().as_ref() {
+            link.broadcast_current_state();
+        }
         Ok(())
     } else {
         Err(format!("Profile '{}' not found", profile_id))
@@ -189,22 +213,30 @@ fn set_active_profile(
 fn save_profiles(
     profiles: Vec<Profile>,
     context: State<'_, AppContext>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let mut data = context.data.write();
-    data.profiles = profiles.clone();
+    {
+        let mut data = context.data.write();
+        data.profiles = profiles.clone();
 
-    // Update active profile and all_profiles in engine
-    let active_id = data.settings.active_profile_id.clone();
-    if let Some(curr) = data.profiles.iter().find(|p| p.id == active_id).cloned() {
-        if let Some(engine) = context.engine.read().as_ref() {
-            *engine.state().active_profile.write() = curr;
-            *engine.state().all_profiles.write() = profiles;
+        let active_id = data.settings.active_profile_id.clone();
+        if let Some(curr) = data.profiles.iter().find(|p| p.id == active_id).cloned() {
+            if let Some(engine) = context.engine.read().as_ref() {
+                *engine.state().active_profile.write() = curr;
+                *engine.state().all_profiles.write() = profiles.clone();
+            }
+        } else if let Some(engine) = context.engine.read().as_ref() {
+            *engine.state().all_profiles.write() = profiles.clone();
         }
-    } else if let Some(engine) = context.engine.read().as_ref() {
-        *engine.state().all_profiles.write() = profiles;
+
+        context.config_manager.save(&data)?;
     }
 
-    context.config_manager.save(&data)
+    let _ = app.emit("profiles-updated", profiles);
+    if let Some(link) = context.link_server.read().as_ref() {
+        link.broadcast_current_state();
+    }
+    Ok(())
 }
 
 #[command]
@@ -212,35 +244,46 @@ fn save_settings(
     settings: AppSettings,
     context: State<'_, AppContext>,
 ) -> Result<(), String> {
-    let mut data = context.data.write();
-    let old_run_at_startup = data.settings.run_at_startup;
-    data.settings = settings.clone();
+    {
+        let mut data = context.data.write();
+        let old_run_at_startup = data.settings.run_at_startup;
+        data.settings = settings.clone();
 
-    if let Some(engine) = context.engine.read().as_ref() {
-        engine
-            .state()
-            .emergency_shortcut_enabled
-            .store(settings.emergency_shortcut_enabled, std::sync::atomic::Ordering::Relaxed);
-        engine
-            .state()
-            .sound_feedback
-            .store(settings.sound_feedback, std::sync::atomic::Ordering::Relaxed);
-        engine
-            .state()
-            .auto_profile_switching
-            .store(settings.auto_profile_switching, std::sync::atomic::Ordering::Relaxed);
-        *engine.state().active_layer.write() = settings.active_layer;
-        *engine.state().target_keyboard_device.write() = settings.target_keyboard_device.clone();
-        engine.update_global_hotkey(settings.global_hotkey.clone());
-    }
-
-    if old_run_at_startup != settings.run_at_startup {
-        if let Err(e) = update_startup_registry(settings.run_at_startup) {
-            log::warn!("Failed to update autostart registry: {}", e);
+        if let Some(engine) = context.engine.read().as_ref() {
+            engine
+                .state()
+                .emergency_shortcut_enabled
+                .store(settings.emergency_shortcut_enabled, std::sync::atomic::Ordering::Relaxed);
+            engine
+                .state()
+                .sound_feedback
+                .store(settings.sound_feedback, std::sync::atomic::Ordering::Relaxed);
+            engine
+                .state()
+                .auto_profile_switching
+                .store(settings.auto_profile_switching, std::sync::atomic::Ordering::Relaxed);
+            *engine.state().active_layer.write() = settings.active_layer;
+            *engine.state().target_keyboard_device.write() = settings.target_keyboard_device.clone();
+            engine.update_global_hotkey(settings.global_hotkey.clone());
         }
+
+        if old_run_at_startup != settings.run_at_startup {
+            if let Err(e) = update_startup_registry(settings.run_at_startup) {
+                log::warn!("Failed to update autostart registry: {}", e);
+            }
+        }
+
+        context.config_manager.save(&data)?;
     }
 
-    context.config_manager.save(&data)
+    if let Some(hud) = context.hud_ctrl.read().as_ref() {
+        hud.apply_settings(settings.hud.clone());
+    }
+    if let Some(link) = context.link_server.read().as_ref() {
+        link.update_settings(settings.link.clone());
+    }
+
+    Ok(())
 }
 
 #[command]
@@ -262,9 +305,17 @@ fn set_active_layer(
         *engine.state().active_layer.write() = layer;
         let _ = app.emit("layer-changed", layer);
     }
-    let mut data = context.data.write();
-    data.settings.active_layer = layer;
-    let _ = context.config_manager.save(&data);
+    {
+        let mut data = context.data.write();
+        data.settings.active_layer = layer;
+        let _ = context.config_manager.save(&data);
+    }
+    if let Some(hud) = context.hud_ctrl.read().as_ref() {
+        hud.wake_for_key();
+    }
+    if let Some(link) = context.link_server.read().as_ref() {
+        link.broadcast_current_state();
+    }
     Ok(())
 }
 
@@ -294,23 +345,29 @@ fn reset_profile_to_default(
     let default_profile = ConfigManager::get_default_profile(&profile_id)
         .ok_or_else(|| format!("Default profile for '{}' not found", profile_id))?;
 
-    let mut data = context.data.write();
-    if let Some(existing) = data.profiles.iter_mut().find(|p| p.id == profile_id) {
-        *existing = default_profile.clone();
-    } else {
-        data.profiles.push(default_profile.clone());
-    }
-
-    // If this is the active profile, update the engine
-    if data.settings.active_profile_id == profile_id {
-        if let Some(engine) = context.engine.read().as_ref() {
-            *engine.state().active_profile.write() = default_profile.clone();
-            *engine.state().active_folder_id.write() = None;
+    let updated_profiles = {
+        let mut data = context.data.write();
+        if let Some(existing) = data.profiles.iter_mut().find(|p| p.id == profile_id) {
+            *existing = default_profile.clone();
+        } else {
+            data.profiles.push(default_profile.clone());
         }
-    }
 
-    let _ = context.config_manager.save(&data);
-    let _ = app.emit("profiles-updated", data.profiles.clone());
+        if data.settings.active_profile_id == profile_id {
+            if let Some(engine) = context.engine.read().as_ref() {
+                *engine.state().active_profile.write() = default_profile.clone();
+                *engine.state().active_folder_id.write() = None;
+            }
+        }
+
+        let _ = context.config_manager.save(&data);
+        data.profiles.clone()
+    };
+
+    let _ = app.emit("profiles-updated", updated_profiles);
+    if let Some(link) = context.link_server.read().as_ref() {
+        link.broadcast_current_state();
+    }
     Ok(default_profile)
 }
 
@@ -320,24 +377,30 @@ fn reset_all_profiles_to_default(
     app: AppHandle,
 ) -> Result<Vec<Profile>, String> {
     let defaults = ConfigManager::get_all_default_profiles();
-    let mut data = context.data.write();
-    data.profiles = defaults.clone();
+    {
+        let mut data = context.data.write();
+        data.profiles = defaults.clone();
 
-    let active_id = data.settings.active_profile_id.clone();
-    let active_profile = data
-        .profiles
-        .iter()
-        .find(|p| p.id == active_id)
-        .cloned()
-        .unwrap_or_else(|| defaults[0].clone());
+        let active_id = data.settings.active_profile_id.clone();
+        let active_profile = data
+            .profiles
+            .iter()
+            .find(|p| p.id == active_id)
+            .cloned()
+            .unwrap_or_else(|| defaults[0].clone());
 
-    if let Some(engine) = context.engine.read().as_ref() {
-        *engine.state().active_profile.write() = active_profile;
-        *engine.state().active_folder_id.write() = None;
+        if let Some(engine) = context.engine.read().as_ref() {
+            *engine.state().active_profile.write() = active_profile;
+            *engine.state().active_folder_id.write() = None;
+        }
+
+        let _ = context.config_manager.save(&data);
     }
 
-    let _ = context.config_manager.save(&data);
-    let _ = app.emit("profiles-updated", data.profiles.clone());
+    let _ = app.emit("profiles-updated", defaults.clone());
+    if let Some(link) = context.link_server.read().as_ref() {
+        link.broadcast_current_state();
+    }
     Ok(defaults)
 }
 
@@ -373,8 +436,21 @@ fn reset_calibration_to_default(
 }
 
 #[command]
-fn test_action(action: ActionConfig) -> Result<(), String> {
-    ActionExecutor::execute(action)
+fn test_action(
+    action: ActionConfig,
+    context: State<'_, AppContext>,
+    app: AppHandle,
+) -> Result<(), String> {
+    if let Some(osd) = ActionExecutor::execute_with_osd(action)? {
+        let _ = app.emit("audio-osd", osd.clone());
+        if let Some(hud) = context.hud_ctrl.read().as_ref() {
+            hud.wake_for_volume();
+        }
+        if let Some(link) = context.link_server.read().as_ref() {
+            link.broadcast_audio_osd(&osd);
+        }
+    }
+    Ok(())
 }
 
 #[command]
@@ -394,7 +470,15 @@ fn trigger_deck_key(key_id: String, context: State<'_, AppContext>) -> Result<()
         if *state.mode.read() == EngineMode::Deck {
             let profile = state.active_profile.read();
             let active_folder = state.active_folder_id.read();
-            let assignment = if let Some(folder_id) = active_folder.as_ref() {
+            let active_layer = *state.active_layer.read();
+
+            let assignment = if active_layer == 1 {
+                profile
+                    .layer_b_keys
+                    .get(&key_id)
+                    .or_else(|| profile.keys.get(&key_id))
+                    .cloned()
+            } else if let Some(folder_id) = active_folder.as_ref() {
                 profile
                     .folders
                     .iter()
@@ -419,6 +503,129 @@ fn trigger_deck_key(key_id: String, context: State<'_, AppContext>) -> Result<()
     Ok(())
 }
 
+// ---------------------------------------------------------------------------
+// Virtual GoXLR Audio Mixer Commands
+// ---------------------------------------------------------------------------
+
+#[command]
+fn get_audio_sessions() -> Result<Vec<AudioSessionInfo>, String> {
+    audio::list_audio_sessions()
+}
+
+#[command]
+fn adjust_audio_session(
+    target: String,
+    operation: String,
+    amount: f32,
+    context: State<'_, AppContext>,
+    app: AppHandle,
+) -> Result<AudioOsdEvent, String> {
+    let osd = audio::execute_app_volume(&target, &operation, amount)?;
+    let _ = app.emit("audio-osd", osd.clone());
+    if let Some(hud) = context.hud_ctrl.read().as_ref() {
+        hud.wake_for_volume();
+    }
+    if let Some(link) = context.link_server.read().as_ref() {
+        link.broadcast_audio_osd(&osd);
+    }
+    Ok(osd)
+}
+
+#[command]
+fn get_goxlr_mixer_template() -> std::collections::HashMap<String, KeyAssignment> {
+    ConfigManager::create_goxlr_mixer_keys()
+}
+
+// ---------------------------------------------------------------------------
+// Smart HUD Commands
+// ---------------------------------------------------------------------------
+
+#[command]
+fn set_hud_settings(hud: HudSettings, context: State<'_, AppContext>) -> Result<(), String> {
+    {
+        let mut data = context.data.write();
+        data.settings.hud = hud.clone();
+        context.config_manager.save(&data)?;
+    }
+    if let Some(ctrl) = context.hud_ctrl.read().as_ref() {
+        ctrl.apply_settings(hud);
+    }
+    Ok(())
+}
+
+#[command]
+fn preview_hud(context: State<'_, AppContext>) -> Result<(), String> {
+    if let Some(ctrl) = context.hud_ctrl.read().as_ref() {
+        ctrl.preview();
+    }
+    Ok(())
+}
+
+#[command]
+fn save_hud_custom_position(
+    x: i32,
+    y: i32,
+    context: State<'_, AppContext>,
+) -> Result<(), String> {
+    let updated_hud = {
+        let mut data = context.data.write();
+        data.settings.hud.dock_position = "custom".to_string();
+        data.settings.hud.custom_x = Some(x);
+        data.settings.hud.custom_y = Some(y);
+        let _ = context.config_manager.save(&data);
+        data.settings.hud.clone()
+    };
+    if let Some(ctrl) = context.hud_ctrl.read().as_ref() {
+        ctrl.apply_settings(updated_hud);
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// NumDeck Link (Mobile/Tablet Web HUD) Commands
+// ---------------------------------------------------------------------------
+
+#[command]
+fn get_link_status(context: State<'_, AppContext>) -> Result<LinkStatus, String> {
+    if let Some(link) = context.link_server.read().as_ref() {
+        Ok(link.get_status())
+    } else {
+        Ok(LinkStatus::default())
+    }
+}
+
+#[command]
+fn set_link_settings(link: LinkSettings, context: State<'_, AppContext>) -> Result<LinkStatus, String> {
+    {
+        let mut data = context.data.write();
+        data.settings.link = link.clone();
+        context.config_manager.save(&data)?;
+    }
+    if let Some(server) = context.link_server.read().as_ref() {
+        server.update_settings(link);
+        Ok(server.get_status())
+    } else {
+        Ok(LinkStatus::default())
+    }
+}
+
+#[command]
+fn regenerate_link_pin(context: State<'_, AppContext>) -> Result<LinkStatus, String> {
+    let new_pin = generate_random_pin();
+    let updated_link = {
+        let mut data = context.data.write();
+        data.settings.link.pin = new_pin;
+        let _ = context.config_manager.save(&data);
+        data.settings.link.clone()
+    };
+    if let Some(server) = context.link_server.read().as_ref() {
+        server.update_settings(updated_link);
+        Ok(server.get_status())
+    } else {
+        Ok(LinkStatus::default())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let config_manager = ConfigManager::new();
@@ -428,6 +635,8 @@ pub fn run() {
         engine: RwLock::new(None),
         config_manager,
         data: RwLock::new(app_data.clone()),
+        hud_ctrl: RwLock::new(None),
+        link_server: RwLock::new(None),
     };
 
     tauri::Builder::default()
@@ -459,9 +668,9 @@ pub fn run() {
                         .expect("At least one profile must exist")
                 });
 
-            // Start Authoritative WH_KEYBOARD_LL Engine
+            // 1. Start Authoritative WH_KEYBOARD_LL Engine
             let engine = KeyboardEngine::start(
-                app_handle,
+                app_handle.clone(),
                 app_data.calibration.clone(),
                 active_profile,
                 app_data.profiles.clone(),
@@ -471,14 +680,22 @@ pub fn run() {
                 app_data.settings.auto_profile_switching,
                 app_data.settings.active_layer,
             );
-
             *app_context.engine.write() = Some(engine);
+
+            // 2. Start Smart HUD Controller
+            let hud_ctrl = HudController::start(app_handle.clone(), app_data.settings.hud.clone());
+            *app_context.hud_ctrl.write() = Some(hud_ctrl);
+
+            // 3. Start NumDeck Link Server (only opens socket when link.enabled == true)
+            let link_server = LinkServer::new(app_handle.clone(), app_data.settings.link.clone());
+            *app_context.link_server.write() = Some(link_server);
 
             // Configure System Tray
             let open_i = MenuItem::with_id(app, "open", "Open NumDeck", true, None::<&str>)?;
             let toggle_deck_i = MenuItem::with_id(app, "toggle_deck", "Toggle Deck Mode", true, None::<&str>)?;
+            let toggle_hud_i = MenuItem::with_id(app, "toggle_hud", "Toggle Smart HUD", true, None::<&str>)?;
             let exit_i = MenuItem::with_id(app, "exit", "Exit NumDeck", true, None::<&str>)?;
-            let tray_menu = Menu::with_items(app, &[&open_i, &toggle_deck_i, &exit_i])?;
+            let tray_menu = Menu::with_items(app, &[&open_i, &toggle_deck_i, &toggle_hud_i, &exit_i])?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
@@ -509,9 +726,36 @@ pub fn run() {
                                     EngineMode::Normal
                                 };
 
-                                let mut data = context.data.write();
-                                data.settings.deck_mode = target_mode == EngineMode::Deck;
-                                let _ = context.config_manager.save(&data);
+                                {
+                                    let mut data = context.data.write();
+                                    data.settings.deck_mode = target_mode == EngineMode::Deck;
+                                    let _ = context.config_manager.save(&data);
+                                }
+                                if target_mode == EngineMode::Deck {
+                                    if let Some(hud) = context.hud_ctrl.read().as_ref() {
+                                        hud.wake_for_key();
+                                    }
+                                }
+                                if let Some(link) = context.link_server.read().as_ref() {
+                                    link.broadcast_current_state();
+                                }
+                            }
+                        }
+                        "toggle_hud" => {
+                            if let Some(context) = app.try_state::<AppContext>() {
+                                let next_hud = {
+                                    let mut data = context.data.write();
+                                    data.settings.hud.mode = match data.settings.hud.mode {
+                                        HudMode::Off => HudMode::Pinned,
+                                        HudMode::Pinned => HudMode::Peek,
+                                        HudMode::Peek => HudMode::Off,
+                                    };
+                                    let _ = context.config_manager.save(&data);
+                                    data.settings.hud.clone()
+                                };
+                                if let Some(hud) = context.hud_ctrl.read().as_ref() {
+                                    hud.apply_settings(next_hud);
+                                }
                             }
                         }
                         "exit" => {
@@ -542,21 +786,44 @@ pub fn run() {
 
             let _ = tray_builder.build(app)?;
 
-            log::info!("Numpad Deck Backend initialized successfully.");
+            log::info!("NumDeck Backend initialized successfully (with Audio Mixer, Smart HUD, and Link).");
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                let app = window.app_handle();
-                if let Some(context) = app.try_state::<AppContext>() {
-                    let minimize_to_tray = context.data.read().settings.minimize_to_tray;
-                    if minimize_to_tray {
+            let label = window.label();
+            match event {
+                tauri::WindowEvent::CloseRequested { api, .. } => {
+                    if label == "main" {
+                        let app = window.app_handle();
+                        if let Some(context) = app.try_state::<AppContext>() {
+                            let minimize_to_tray = context.data.read().settings.minimize_to_tray;
+                            if minimize_to_tray {
+                                api.prevent_close();
+                                let _ = window.hide();
+                            } else {
+                                app.exit(0);
+                            }
+                        }
+                    } else {
+                        // Never exit main app when HUD window receives close request
                         api.prevent_close();
                         let _ = window.hide();
-                    } else {
-                        app.exit(0);
                     }
                 }
+                tauri::WindowEvent::Moved(pos) => {
+                    if label == "hud" {
+                        let app = window.app_handle();
+                        if let Some(context) = app.try_state::<AppContext>() {
+                            let mut data = context.data.write();
+                            if data.settings.hud.dock_position == "custom" {
+                                data.settings.hud.custom_x = Some(pos.x);
+                                data.settings.hud.custom_y = Some(pos.y);
+                                let _ = context.config_manager.save(&data);
+                            }
+                        }
+                    }
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -579,7 +846,16 @@ pub fn run() {
             start_detecting_keyboard,
             stop_detecting_keyboard,
             get_active_layer,
-            set_active_layer
+            set_active_layer,
+            get_audio_sessions,
+            adjust_audio_session,
+            get_goxlr_mixer_template,
+            set_hud_settings,
+            preview_hud,
+            save_hud_custom_position,
+            get_link_status,
+            set_link_settings,
+            regenerate_link_pin
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -331,7 +331,40 @@ pub enum ActionConfig {
     SwitchLayer {
         layer: u8,
     },
+    AppVolume {
+        target: String,    // "master" | "mic" | "active_window" | "<exe_name>"
+        operation: String, // "volume_up" | "volume_down" | "mute_toggle" | "set_volume"
+        #[serde(default = "default_volume_step")]
+        amount: f32,
+    },
     Passthrough,
+}
+
+fn default_volume_step() -> f32 {
+    0.05
+}
+
+/// Active audio application or system audio endpoint
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AudioSessionInfo {
+    pub id: String,
+    pub exe_name: String,
+    pub display_name: String,
+    pub volume: u8,
+    pub is_muted: bool,
+    pub is_system: bool,
+}
+
+/// Live audio change telemetry emitted to Smart HUD & NumDeck Link
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AudioOsdEvent {
+    pub target: String,
+    pub display_name: String,
+    pub icon: String,
+    pub volume: u8,
+    pub is_muted: bool,
+    pub active: bool,
+    pub timestamp_ms: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -407,6 +440,134 @@ fn default_true() -> bool {
     true
 }
 
+/// Visibility mode for the Smart HUD floating desktop overlay
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HudMode {
+    Off,
+    Pinned,
+    Peek,
+}
+
+impl Default for HudMode {
+    fn default() -> Self {
+        HudMode::Peek
+    }
+}
+
+fn default_hud_dock() -> String {
+    "bottom_right".to_string()
+}
+
+fn default_hud_opacity() -> f32 {
+    0.92
+}
+
+fn default_hud_scale() -> f32 {
+    1.0
+}
+
+fn default_peek_ms() -> u64 {
+    2200
+}
+
+/// Settings for NumDeck Smart HUD Floating Overlay
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HudSettings {
+    #[serde(default)]
+    pub mode: HudMode,
+    #[serde(default = "default_hud_dock")]
+    pub dock_position: String,
+    #[serde(default)]
+    pub custom_x: Option<i32>,
+    #[serde(default)]
+    pub custom_y: Option<i32>,
+    #[serde(default = "default_hud_opacity")]
+    pub opacity: f32,
+    #[serde(default = "default_hud_scale")]
+    pub scale: f32,
+    #[serde(default = "default_peek_ms")]
+    pub peek_duration_ms: u64,
+    #[serde(default)]
+    pub click_through: bool,
+    #[serde(default = "default_true")]
+    pub show_volume_osd: bool,
+}
+
+impl Default for HudSettings {
+    fn default() -> Self {
+        Self {
+            mode: HudMode::Peek,
+            dock_position: "bottom_right".to_string(),
+            custom_x: None,
+            custom_y: None,
+            opacity: 0.92,
+            scale: 1.0,
+            peek_duration_ms: 2200,
+            click_through: false,
+            show_volume_osd: true,
+        }
+    }
+}
+
+fn default_link_port() -> u16 {
+    3789
+}
+
+fn default_link_pin() -> String {
+    generate_random_pin()
+}
+
+pub fn generate_random_pin() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .subsec_nanos();
+    let code = 1000 + (nanos % 9000);
+    format!("{:04}", code)
+}
+
+/// Settings for NumDeck Link Mobile/Tablet Web HUD Server
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LinkSettings {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default = "default_link_port")]
+    pub port: u16,
+    #[serde(default = "default_true")]
+    pub require_pin: bool,
+    #[serde(default = "default_link_pin")]
+    pub pin: String,
+    #[serde(default = "default_true")]
+    pub allow_touch_trigger: bool,
+}
+
+impl Default for LinkSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            port: 3789,
+            require_pin: true,
+            pin: generate_random_pin(),
+            allow_touch_trigger: true,
+        }
+    }
+}
+
+/// Live status returned to the desktop UI for NumDeck Link pairing
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct LinkStatus {
+    pub running: bool,
+    pub url: String,
+    pub base_url: String,
+    pub ip: String,
+    pub port: u16,
+    pub pin: String,
+    pub require_pin: bool,
+    pub connected_clients: usize,
+    pub error: Option<String>,
+}
+
 /// Global Application Settings
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppSettings {
@@ -425,6 +586,10 @@ pub struct AppSettings {
     pub auto_profile_switching: bool,
     #[serde(default)]
     pub active_layer: u8,
+    #[serde(default)]
+    pub hud: HudSettings,
+    #[serde(default)]
+    pub link: LinkSettings,
 }
 
 impl Default for AppSettings {
@@ -441,6 +606,8 @@ impl Default for AppSettings {
             global_hotkey: GlobalHotkeyConfig::default(),
             auto_profile_switching: true,
             active_layer: 0,
+            hud: HudSettings::default(),
+            link: LinkSettings::default(),
         }
     }
 }
@@ -835,5 +1002,39 @@ mod tests {
         assert_eq!(deserialized.keys.get("numpad_7").unwrap().label, "Layer A Key");
         assert_eq!(deserialized.layer_b_keys.get("numpad_7").unwrap().label, "Layer B Key");
         assert_eq!(deserialized.app_association, Some("obs64.exe".to_string()));
+    }
+
+    #[test]
+    fn test_app_volume_action_serialization() {
+        let action = ActionConfig::AppVolume {
+            target: "discord.exe".to_string(),
+            operation: "volume_up".to_string(),
+            amount: 0.05,
+        };
+        let json = serde_json::to_string(&action).unwrap();
+        let deserialized: ActionConfig = serde_json::from_str(&json).unwrap();
+        assert_eq!(action, deserialized);
+    }
+
+    #[test]
+    fn test_app_settings_backward_compatibility() {
+        // Legacy v2.0 JSON without hud / link fields must deserialize cleanly
+        let legacy_json = r#"{
+            "deck_mode": true,
+            "active_profile_id": "gaming",
+            "active_folder_id": null,
+            "emergency_shortcut_enabled": true,
+            "sound_feedback": false,
+            "run_at_startup": false,
+            "minimize_to_tray": true,
+            "auto_profile_switching": true,
+            "active_layer": 1
+        }"#;
+        let parsed: AppSettings = serde_json::from_str(legacy_json).unwrap();
+        assert_eq!(parsed.active_profile_id, "gaming");
+        assert_eq!(parsed.hud.mode, HudMode::Peek);
+        assert!(parsed.hud.show_volume_osd);
+        assert!(!parsed.link.enabled);
+        assert_eq!(parsed.link.port, 3789);
     }
 }

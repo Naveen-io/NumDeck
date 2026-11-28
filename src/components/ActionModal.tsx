@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react';
-import { KeyAssignment, ActionConfig, ActionStep, Profile } from '../types';
+import React, { useState, useRef, useEffect } from 'react';
+import { KeyAssignment, ActionConfig, ActionStep, Profile, AudioSessionInfo } from '../types';
 import { IconRenderer } from './IconRenderer';
 import { invoke } from '@tauri-apps/api/core';
 import { 
@@ -17,7 +17,8 @@ import {
   ArrowRight,
   FolderSearch,
   Search,
-  Upload
+  Upload,
+  Sliders
 } from 'lucide-react';
 
 interface ActionModalProps {
@@ -41,7 +42,7 @@ const WEB_ICONS = [
 ];
 
 const SYSTEM_ICONS = [
-  'PlayPause', 'Volume2', 'Volume1', 'VolumeX', 'SkipForward', 'SkipBack',
+  'PlayPause', 'Volume2', 'Volume1', 'VolumeX', 'Mic', 'MicOff', 'Sliders', 'SkipForward', 'SkipBack',
   'Camera', 'Activity', 'Lock', 'Clipboard', 'Settings', 'Layers',
   'Folder', 'FileText', 'Calculator', 'Power', 'Command'
 ];
@@ -50,7 +51,7 @@ const PRESET_COLORS = [
   '#397BFF', '#65C991', '#E9B86A', '#ED7777', '#5865F2', '#1DB954', '#007ACC', '#4EC9B0', '#FF0000', '#9146FF', '#FFFFFF'
 ];
 
-type ActionCategory = 'launch' | 'open' | 'hotkey' | 'text' | 'media' | 'layer' | 'multi' | 'nav' | 'passthrough';
+type ActionCategory = 'launch' | 'open' | 'hotkey' | 'text' | 'media' | 'audio' | 'layer' | 'multi' | 'nav' | 'passthrough';
 
 export const ActionModal: React.FC<ActionModalProps> = ({
   keyId,
@@ -146,6 +147,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
       case 'Hotkey': return 'hotkey';
       case 'TypeText': return 'text';
       case 'SystemMedia': return 'media';
+      case 'AppVolume': return 'audio';
       case 'MultiAction': return 'multi';
       case 'ToggleLayer':
       case 'SwitchLayer': return 'layer';
@@ -208,6 +210,24 @@ export const ActionModal: React.FC<ActionModalProps> = ({
       : 'toggle'
   );
 
+  // Per-App Audio Mixer states
+  const [audioTarget, setAudioTarget] = useState(
+    initialAssignment?.action?.type === 'AppVolume' ? initialAssignment.action.payload.target : 'discord.exe'
+  );
+  const [audioOperation, setAudioOperation] = useState(
+    initialAssignment?.action?.type === 'AppVolume' ? initialAssignment.action.payload.operation : 'volume_up'
+  );
+  const [audioAmount, setAudioAmount] = useState(
+    initialAssignment?.action?.type === 'AppVolume' ? initialAssignment.action.payload.amount : 0.05
+  );
+  const [runningAudioApps, setRunningAudioApps] = useState<AudioSessionInfo[]>([]);
+
+  useEffect(() => {
+    invoke<AudioSessionInfo[]>('get_audio_sessions')
+      .then(setRunningAudioApps)
+      .catch(() => {});
+  }, []);
+
   // Browse executable via native Windows file dialog
   const handleBrowseExecutable = async () => {
     try {
@@ -267,6 +287,11 @@ export const ActionModal: React.FC<ActionModalProps> = ({
         return {
           type: 'SystemMedia',
           payload: { command: mediaCommand },
+        };
+      case 'audio':
+        return {
+          type: 'AppVolume',
+          payload: { target: audioTarget.trim() || 'master', operation: audioOperation, amount: audioAmount },
         };
       case 'multi':
         return {
@@ -532,6 +557,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                 { id: 'launch', label: 'App Launch', icon: Laptop },
                 { id: 'open', label: 'Open Path', icon: FolderOpen },
                 { id: 'hotkey', label: 'Hotkey', icon: KeyIcon },
+                { id: 'audio', label: 'Audio Mixer', icon: Sliders },
                 { id: 'media', label: 'Media', icon: Music },
                 { id: 'text', label: 'Type Text', icon: ExternalLink },
                 { id: 'layer', label: 'Layer Switch', icon: Layers },
@@ -668,6 +694,119 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                   <option value="next_track">Next Track (VK_MEDIA_NEXT_TRACK)</option>
                   <option value="prev_track">Previous Track (VK_MEDIA_PREV_TRACK)</option>
                 </select>
+              </div>
+            )}
+
+            {category === 'audio' && (
+              <div className="space-y-3.5">
+                <div>
+                  <label className="text-xs font-medium text-[#929CAC] block mb-1.5">
+                    Audio Channel / Target Application
+                  </label>
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {[
+                      { target: 'discord.exe', label: 'Discord', icon: 'discord', color: '#5865F2' },
+                      { target: 'spotify.exe', label: 'Spotify', icon: 'spotify', color: '#1DB954' },
+                      { target: 'active_window', label: 'Active Game / App', icon: 'Activity', color: '#F59E0B' },
+                      { target: 'master', label: 'Master Output', icon: 'Volume2', color: '#3B82F6' },
+                      { target: 'mic', label: 'Microphone', icon: 'Mic', color: '#EF4444' },
+                      ...runningAudioApps
+                        .filter(
+                          (a) =>
+                            !a.is_system &&
+                            !['discord.exe', 'spotify.exe'].includes(a.exe_name.toLowerCase())
+                        )
+                        .slice(0, 4)
+                        .map((a) => ({
+                          target: a.exe_name,
+                          label: a.display_name,
+                          icon: 'Volume2',
+                          color: '#397BFF',
+                        })),
+                    ].map((chip) => (
+                      <button
+                        key={chip.target}
+                        type="button"
+                        onClick={() => {
+                          setAudioTarget(chip.target);
+                          setIcon(chip.icon);
+                          setColor(chip.color);
+                          if (!label || label === 'New Action') {
+                            const suffix =
+                              audioOperation === 'volume_up'
+                                ? '+'
+                                : audioOperation === 'volume_down'
+                                ? '-'
+                                : 'Mute';
+                            setLabel(`${chip.label.split(' ')[0]} ${suffix}`);
+                          }
+                        }}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border cursor-pointer ${
+                          audioTarget.toLowerCase() === chip.target.toLowerCase()
+                            ? 'bg-[#397BFF] border-[#397BFF] text-white'
+                            : 'bg-[#08090C] border-[#252C39] text-[#929CAC] hover:text-white'
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={audioTarget}
+                    onChange={(e) => setAudioTarget(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#08090C] border border-[#252C39] rounded-lg text-xs font-mono text-[#F4F6FA] focus:outline-none focus:border-[#397BFF]"
+                    placeholder="e.g. discord.exe, spotify.exe, chrome.exe, active_window, master, mic"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-medium text-[#929CAC] block mb-1">Operation</label>
+                    <select
+                      value={audioOperation}
+                      onChange={(e) => {
+                        const op = e.target.value;
+                        setAudioOperation(op);
+                        if (op === 'set_volume' && audioAmount < 0.15) {
+                          setAudioAmount(0.5);
+                        } else if (op !== 'set_volume' && audioAmount > 0.25) {
+                          setAudioAmount(0.05);
+                        }
+                      }}
+                      className="w-full px-3 py-2 bg-[#08090C] border border-[#252C39] rounded-lg text-xs font-semibold text-[#F4F6FA] focus:outline-none focus:border-[#397BFF]"
+                    >
+                      <option value="volume_up">Volume Up (Hold to Slide)</option>
+                      <option value="volume_down">Volume Down (Hold to Slide)</option>
+                      <option value="mute_toggle">Mute / Unmute Toggle</option>
+                      <option value="set_volume">Set Fixed Volume %</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-medium text-[#929CAC] block mb-1">
+                      {audioOperation === 'set_volume'
+                        ? `Target Level: ${Math.round(audioAmount * 100)}%`
+                        : audioOperation === 'mute_toggle'
+                        ? 'Toggle State'
+                        : `Step Size: ${Math.round(audioAmount * 100)}%`}
+                    </label>
+                    {audioOperation !== 'mute_toggle' ? (
+                      <input
+                        type="range"
+                        min={audioOperation === 'set_volume' ? 0 : 1}
+                        max={audioOperation === 'set_volume' ? 100 : 25}
+                        value={Math.round(audioAmount * 100)}
+                        onChange={(e) => setAudioAmount(Number(e.target.value) / 100)}
+                        className="w-full mt-2 accent-[#397BFF] cursor-pointer"
+                      />
+                    ) : (
+                      <span className="text-[11px] text-[#64748B] block mt-2">
+                        Switches between Muted &amp; Active
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
             )}
 

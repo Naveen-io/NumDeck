@@ -1,23 +1,64 @@
-name: Build & Release Linux
+name: Build & Release NumDeck (Windows & Linux)
 
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag to attach assets to (e.g. v2.0.0)'
+        description: 'Release tag to create/upload assets to (e.g. v3.0.0)'
         required: false
-        default: 'v2.0.0'
+        default: 'v3.0.0'
   push:
     tags:
       - 'v*'
 
 jobs:
+  build-windows:
+    name: Build Windows Packages
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build Tauri for Windows
+        run: npm run tauri build
+
+      - name: Prepare Windows release artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-release-win | Out-Null
+          $nsis = Get-ChildItem -Path src-tauri/target/release/bundle/nsis -Filter "*-setup.exe" | Select-Object -First 1
+          if ($nsis) { Copy-Item $nsis.FullName dist-release-win/NumDeck-Windows-Setup.exe }
+          $msi = Get-ChildItem -Path src-tauri/target/release/bundle/msi -Filter "*.msi" | Select-Object -First 1
+          if ($msi) { Copy-Item $msi.FullName dist-release-win/NumDeck-Windows-Installer.msi }
+          if (Test-Path src-tauri/target/release/numdeck.exe) { Copy-Item src-tauri/target/release/numdeck.exe dist-release-win/NumDeck-Windows-Portable.exe }
+          Get-ChildItem dist-release-win
+
+      - name: Upload Windows Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: NumDeck-Windows-Assets
+          path: dist-release-win/
+
   build-linux:
     name: Build Linux Packages
     runs-on: ubuntu-22.04
-    permissions:
-      contents: write
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -59,49 +100,77 @@ jobs:
 
       - name: Prepare Linux release artifacts
         run: |
-          mkdir -p dist-release
+          mkdir -p dist-release-linux
           
-          # Find and copy AppImage
           APPIMAGE=$(find src-tauri/target/release/bundle/appimage -name "*.AppImage" | head -n 1)
           if [ -f "$APPIMAGE" ]; then
-            cp "$APPIMAGE" dist-release/NumDeck-Linux-x86_64.AppImage
+            cp "$APPIMAGE" dist-release-linux/NumDeck-Linux-x86_64.AppImage
           fi
           
-          # Find and copy Deb
           DEB=$(find src-tauri/target/release/bundle/deb -name "*.deb" | head -n 1)
           if [ -f "$DEB" ]; then
-            cp "$DEB" dist-release/NumDeck-Linux-amd64.deb
+            cp "$DEB" dist-release-linux/NumDeck-Linux-amd64.deb
           fi
           
-          # Package standalone binary
           if [ -f "src-tauri/target/release/numdeck" ]; then
-            mkdir -p dist-release/portable
-            cp src-tauri/target/release/numdeck dist-release/portable/numdeck
-            chmod +x dist-release/portable/numdeck
-            tar -czvf dist-release/NumDeck-Linux-x86_64.tar.gz -C dist-release/portable numdeck
-            rm -rf dist-release/portable
+            mkdir -p dist-release-linux/portable
+            cp src-tauri/target/release/numdeck dist-release-linux/portable/numdeck
+            chmod +x dist-release-linux/portable/numdeck
+            tar -czvf dist-release-linux/NumDeck-Linux-x86_64.tar.gz -C dist-release-linux/portable numdeck
+            rm -rf dist-release-linux/portable
           fi
           
-          echo "Release artifacts:"
-          ls -lh dist-release/
+          ls -lh dist-release-linux/
 
-      - name: Upload Build Artifacts
+      - name: Upload Linux Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: NumDeck-Linux-Assets
-          path: dist-release/
+          path: dist-release-linux/
 
-      - name: Upload to GitHub Release
+  publish-release:
+    name: Create & Publish GitHub Release
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download Windows Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: NumDeck-Windows-Assets
+          path: release-assets
+
+      - name: Download Linux Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: NumDeck-Linux-Assets
+          path: release-assets
+
+      - name: Generate Checksums & Publish Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cd ..
+
           TAG="${{ github.event.inputs.release_tag }}"
           if [ -z "$TAG" ]; then
             if [[ "${{ github.ref }}" == refs/tags/* ]]; then
               TAG="${{ github.ref_name }}"
             else
-              TAG="v1.2.0"
+              TAG="v3.0.0"
             fi
           fi
-          echo "Target Release Tag: $TAG"
-          gh release upload "$TAG" dist-release/* --clobber
+          echo "Publishing Release Tag: $TAG"
+
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "NumDeck $TAG — Smart HUD, Virtual GoXLR & Phone Link" --generate-notes
+          fi
+
+          gh release upload "$TAG" release-assets/* --clobber

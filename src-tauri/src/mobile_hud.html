@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#08090C" />
+  <title>NumDeck Link — Live Pad HUD</title>
+  <style>
+    :root {
+      --bg: #08090C;
+      --chassis: #0D1017;
+      --plate: #080A0E;
+      --tile: #131722;
+      --tile-empty: #0E1118;
+      --border: #1F2532;
+      --blue: #3B82F6;
+      --purple: #8B5CF6;
+      --green: #10B981;
+      --red: #EF4444;
+      --amber: #F59E0B;
+      --text: #F4F6FA;
+      --muted: #64748B;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .app {
+      width: 100%; height: 100%;
+      display: flex; flex-direction: column;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      gap: 10px;
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #0B0D12; border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px 12px; shrink: 0;
+      gap: 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .dot { width: 8px; height: 8px; border-radius: 99px; background: var(--muted); flex-shrink: 0; transition: all 0.2s; }
+    .dot.active { background: var(--blue); box-shadow: 0 0 10px var(--blue); }
+    .dot.layer-b { background: var(--purple); box-shadow: 0 0 10px var(--purple); }
+    .profile-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .status-group { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .pill {
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+      padding: 4px 8px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--tile); color: #94A3B8; cursor: pointer;
+    }
+    .pill.blue { background: rgba(59,130,246,0.18); border-color: rgba(59,130,246,0.45); color: #60A5FA; }
+    .pill.purple { background: rgba(139,92,246,0.2); border-color: rgba(139,92,246,0.5); color: #C4B5FD; }
+    .pill.green { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.4); color: #34D399; }
+    .pill.red { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.4); color: #F87171; }
+
+    .deck-wrap {
+      flex: 1; min-height: 0;
+      background: var(--chassis); border: 1px solid var(--border);
+      border-radius: 16px; padding: 10px;
+      display: flex; flex-direction: column;
+      position: relative;
+    }
+    .deck-wrap.layer-b { border-color: rgba(139,92,246,0.35); }
+    .grid {
+      flex: 1; min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .key {
+      position: relative;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 8px 6px; border-radius: 12px;
+      background: var(--tile); border: 1px solid #222B3B;
+      color: #E2E8F0; cursor: pointer; overflow: hidden;
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.15s ease;
+    }
+    .key.empty { background: var(--tile-empty); border-color: #1A202C; color: #475569; }
+    .key.tall { grid-row: span 2; }
+    .key.wide { grid-column: span 2; }
+    .key:active { transform: scale(0.95); }
+    .key.triggered {
+      transform: scale(0.93);
+      background: #2563EB !important;
+      border-color: #93C5FD !important;
+      color: #FFFFFF !important;
+      box-shadow: 0 0 22px rgba(59,130,246,0.75);
+    }
+    .key-top {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      font-size: 9px; font-weight: 700; font-family: ui-monospace, monospace; color: #64748B;
+    }
+    .key.triggered .key-top { color: rgba(255,255,255,0.85); }
+    .accent-dot { width: 6px; height: 6px; border-radius: 99px; }
+    .key-icon {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      min-height: 0; padding: 2px;
+    }
+    .key-icon img { width: 28px; height: 28px; object-fit: contain; border-radius: 4px; }
+    .key-icon svg { width: 26px; height: 26px; }
+    .key-label {
+      width: 100%; text-align: center; font-size: 10px; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    @media (min-width: 650px) and (orientation: landscape) {
+      .grid { gap: 10px; }
+      .key-icon svg, .key-icon img { width: 30px; height: 30px; }
+      .key-label { font-size: 11px; }
+    }
+
+    /* Audio OSD Floating Bar */
+    .audio-osd {
+      position: fixed; left: 50%; top: 64px; transform: translateX(-50%) translateY(-12px);
+      width: min(340px, calc(100vw - 32px));
+      background: rgba(13,16,23,0.95); backdrop-filter: blur(12px);
+      border: 1px solid rgba(59,130,246,0.45); border-radius: 14px;
+      padding: 10px 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.65);
+      opacity: 0; pointer-events: none; transition: all 0.18s ease; z-index: 40;
+    }
+    .audio-osd.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .osd-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; gap: 8px; }
+    .osd-left { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+    .osd-pct { font-size: 12px; font-weight: 800; font-family: ui-monospace, monospace; color: #60A5FA; }
+    .osd-pct.muted { color: #F87171; }
+    .osd-track { width: 100%; height: 6px; border-radius: 99px; background: #1E2535; overflow: hidden; }
+    .osd-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #3B82F6, #60A5FA); transition: width 0.08s linear; }
+    .osd-fill.muted { background: #EF4444; }
+
+    /* Auth PIN Modal */
+    .pin-screen {
+      position: fixed; inset: 0; background: rgba(8,9,12,0.96);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; padding: 24px; z-index: 50; text-align: center;
+    }
+    .pin-screen.show { display: flex; }
+    .pin-box {
+      background: var(--chassis); border: 1px solid var(--border); border-radius: 16px;
+      padding: 24px; width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .pin-input {
+      background: var(--plate); border: 1px solid #2B3A54; border-radius: 10px;
+      padding: 12px; color: white; font-size: 20px; font-weight: 700; text-align: center;
+      letter-spacing: 0.3em; outline: none;
+    }
+    .pin-btn {
+      background: var(--blue); border: none; border-radius: 10px; padding: 11px;
+      color: white; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span id="modeDot" class="dot"></span>
+        <span id="profileTitle" class="profile-name">NumDeck Link</span>
+      </div>
+      <div class="status-group">
+        <button id="layerBtn" class="pill blue" onclick="sendLayerToggle()">Layer A</button>
+        <button id="modeBtn" class="pill" onclick="sendDeckToggle()">Normal</button>
+        <span id="connBadge" class="pill red">Offline</span>
+        <button class="pill" onclick="toggleFullscreen()" title="Fullscreen">⛶</button>
+      </div>
+    </header>
+
+    <main id="deckWrap" class="deck-wrap">
+      <div id="grid" class="grid"></div>
+    </main>
+  </div>
+
+  <div id="audioOsd" class="audio-osd">
+    <div class="osd-row">
+      <div class="osd-left">
+        <span id="osdIcon"></span>
+        <span id="osdName">Master Audio</span>
+      </div>
+      <span id="osdPct" class="osd-pct">100%</span>
+    </div>
+    <div class="osd-track">
+      <div id="osdFill" class="osd-fill" style="width: 100%"></div>
+    </div>
+  </div>
+
+  <div id="pinScreen" class="pin-screen">
+    <div class="pin-box">
+      <h2 style="font-size:16px;font-weight:800;">NumDeck Link Pairing</h2>
+      <p id="pinMsg" style="font-size:12px;color:#94A3B8;">Enter the 4-digit PIN shown on your PC (or scan the QR code).</p>
+      <input id="pinInput" class="pin-input" type="tel" maxlength="8" placeholder="••••" />
+      <button class="pin-btn" onclick="submitPin()">Connect</button>
+    </div>
+  </div>
+
+  <script>
+    const LAYOUT = [
+      { id: 'numpad_numlock', def: 'Num', cls: '' },
+      { id: 'numpad_divide', def: '/', cls: '' },
+      { id: 'numpad_multiply', def: '*', cls: '' },
+      { id: 'numpad_subtract', def: '-', cls: '' },
+      { id: 'numpad_7', def: '7', cls: '' },
+      { id: 'numpad_8', def: '8', cls: '' },
+      { id: 'numpad_9', def: '9', cls: '' },
+      { id: 'numpad_add', def: '+', cls: 'tall' },
+      { id: 'numpad_4', def: '4', cls: '' },
+      { id: 'numpad_5', def: '5', cls: '' },
+      { id: 'numpad_6', def: '6', cls: '' },
+      { id: 'numpad_1', def: '1', cls: '' },
+      { id: 'numpad_2', def: '2', cls: '' },
+      { id: 'numpad_3', def: '3', cls: '' },
+      { id: 'numpad_enter', def: 'Enter', cls: 'tall' },
+      { id: 'numpad_0', def: '0', cls: 'wide' },
+      { id: 'numpad_decimal', def: '.', cls: '' }
+    ];
+
+    const BRAND_SVGS = {
+      chrome: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#EA4335"/><path d="M4.3 37C6.8 42.5 12.2 46.4 18.5 46.9L29 28.9C28.2 29.6 27.2 30 26 30C22.7 30 20 27.3 20 24L8.2 12C5.6 16.3 4 21.4 4 27C4 30.5 4.8 33.9 6.2 37Z" fill="#34A853"/><path d="M43.7 34C41.3 40.5 35.2 45.1 28 45.9L17.6 27.9C18.4 27.3 19.4 27 20.5 27C24.4 27 27.6 29.8 28.3 33.5L43.7 34Z" fill="#FBBC05"/><circle cx="24" cy="24" r="9" fill="#FFF"/><circle cx="24" cy="24" r="7" fill="#4285F4"/></svg>',
+      discord: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#5865F2"/><path d="M34.8 14.5C32.7 13.5 30.4 12.8 28 12.5L27.1 14.3C24.5 13.9 21.9 13.9 19.4 14.3L18.5 12.5C16.1 12.8 13.8 13.5 11.7 14.5C7.5 20.7 6.4 26.8 7 32.7C9.7 34.7 12.4 36 15 36.8L16.7 34C15.8 33.6 14.9 33.2 14 32.6C20 34.5 26.5 34.5 32.5 32.6C31.6 33.2 30.7 33.6 29.8 34L31.5 36.8C34.1 36 36.8 34.7 39.5 32.7C40.2 25.8 38.3 19.8 34.8 14.5ZM18.5 28.5C16.9 28.5 15.6 27.1 15.6 25.4C15.6 23.7 16.9 22.3 18.5 22.3C20.1 22.3 21.4 23.7 21.4 25.4C21.4 27.1 20.1 28.5 18.5 28.5ZM28 28.5C26.4 28.5 25.1 27.1 25.1 25.4C25.1 23.7 26.4 22.3 28 22.3C29.6 22.3 30.9 23.7 30.9 25.4C30.9 27.1 29.6 28.5 28 28.5Z" fill="#FFF"/></svg>',
+      spotify: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#1DB954"/><path d="M33.8 31.2C26.5 28.2 19.6 27.5 11.5 29.3M36.6 25.4C28 22.2 18.5 21.1 11.1 23.3M37 19.3C29.5 14.8 17.1 14.4 10 16.6" stroke="#121212" stroke-width="3.4" stroke-linecap="round" fill="none"/></svg>',
+      vscode: '<svg viewBox="0 0 48 48"><path d="M36.7 4.1C35.8 3.7 34.7 3.9 34 4.5L14.7 20.8L8.6 16.1C7.8 15.5 6.7 15.6 6 16.2L2.5 19.4C1.8 20 1.8 21.1 2.4 21.7L7.3 25.8L2.4 29.9C1.8 30.5 1.8 31.6 2.5 32.2L6 35.4C6.7 36 7.8 36.1 8.6 35.5L14.7 30.8L34 47.1C34.7 47.7 35.8 47.9 36.7 47.5C37.6 47.1 38.2 46.2 38.2 45.2V6.4C38.2 5.4 37.6 4.5 36.7 4.1Z" fill="#007ACC"/></svg>',
+      obs: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#1E232B" stroke="#303846" stroke-width="2"/><circle cx="24" cy="24" r="10" fill="none" stroke="#FFF" stroke-width="5" stroke-dasharray="22 10"/></svg>',
+      steam: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#171A21" stroke="#1999D4" stroke-width="2"/><circle cx="31" cy="19" r="5" fill="none" stroke="#FFF" stroke-width="2.5"/><circle cx="19" cy="30" r="4" fill="none" stroke="#FFF" stroke-width="2.5"/><line x1="22" y1="27" x2="28" y2="22" stroke="#1999D4" stroke-width="4" stroke-linecap="round"/></svg>',
+      terminal: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#12151C" stroke="#252C39" stroke-width="2"/><path d="M14 16L22 24L14 32" stroke="#4EC9B0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><line x1="26" y1="32" x2="34" y2="32" stroke="#F4F6FA" stroke-width="3.5" stroke-linecap="round"/></svg>',
+      youtube: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#FF0000"/><polygon points="19,16 19,32 33,24" fill="#FFF"/></svg>',
+      twitch: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#9146FF"/><path d="M13 11H35V26L29 32H23L19 36V32H13V11Z" fill="none" stroke="#FFF" stroke-width="3"/></svg>',
+      explorer: '<svg viewBox="0 0 48 48"><path d="M6 12C6 9.8 7.8 8 10 8H19L24 13H38C40.2 13 42 14.8 42 17V36C42 38.2 40.2 40 38 40H10C7.8 40 6 38.2 6 36V12Z" fill="#FFA000"/></svg>',
+      notepad: '<svg viewBox="0 0 48 48"><rect x="8" y="6" width="32" height="36" rx="4" fill="#0078D7"/><rect x="13" y="12" width="22" height="24" rx="2" fill="#FFF"/></svg>',
+      firefox: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#FF7139"/><circle cx="24" cy="24" r="9" fill="#3B1C54"/></svg>',
+      vlc: '<svg viewBox="0 0 48 48"><polygon points="24,6 13,38 35,38" fill="#FF7800"/><rect x="17" y="21" width="14" height="5" fill="#FFF"/></svg>',
+      edge: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#0078D7"/><path d="M16 24a8 8 0 0 1 16 0c0 6-6 10-12 10" stroke="#00BCF2" stroke-width="5" fill="none" stroke-linecap="round"/></svg>',
+      visualstudio: '<svg viewBox="0 0 48 48"><path d="M35.5 3.5L15.2 19.2 7.1 14.9 3.5 18.2 7.8 24 3.5 29.8 7.1 33.1 15.2 28.8 35.5 44.5 36.8 42.4V5.6z" fill="#865FC5"/></svg>',
+      photoshop: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#001E36" stroke="#31A8FF" stroke-width="2"/><text x="11" y="32" fill="#31A8FF" font-family="sans-serif" font-size="22" font-weight="bold">Ps</text></svg>',
+      premiere: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#250036" stroke="#EA77FF" stroke-width="2"/><text x="11" y="32" fill="#EA77FF" font-family="sans-serif" font-size="22" font-weight="bold">Pr</text></svg>',
+      blender: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#222A35"/><circle cx="24" cy="27" r="7" fill="#EA7600"/><circle cx="24" cy="27" r="3.5" fill="#2277DD"/></svg>',
+      excel: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#107C41"/><path d="M14 14L34 34M34 14L14 34" stroke="#FFF" stroke-width="5" stroke-linecap="round"/></svg>',
+      word: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#185ABD"/><path d="M12 16L18 32L24 19L30 32L36 16" stroke="#FFF" stroke-width="4" fill="none" stroke-linecap="round"/></svg>',
+      teams: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#6264A7"/><circle cx="24" cy="18" r="6" fill="#FFF"/><path d="M13 33c0-5 5-8 11-8s11 3 11 8v4H13z" fill="#FFF"/></svg>',
+      slack: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#4A154B"/><circle cx="17" cy="21" r="4" fill="#36C5F0"/><circle cx="28" cy="17" r="4" fill="#2EB67D"/><circle cx="31" cy="28" r="4" fill="#E01E5A"/><circle cx="20" cy="31" r="4" fill="#ECB22E"/></svg>',
+      github: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#24292F"/><circle cx="24" cy="24" r="10" fill="#FFF"/></svg>',
+      notion: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#191919" stroke="#333" stroke-width="2"/><path d="M14 13L30 11L34 15V35L29 36L19 22V35L14 36V13Z" fill="#FFF"/></svg>',
+      gmail: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#FFF"/><path d="M10 15L24 25L38 15V33H10V15Z" fill="#EA4335"/></svg>',
+      calendar: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#FFF"/><rect x="8" y="8" width="32" height="10" rx="2" fill="#4285F4"/><text x="24" y="34" fill="#1E293B" font-family="sans-serif" font-size="16" font-weight="bold" text-anchor="middle">31</text></svg>',
+      drive: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#181E29"/><polygon points="24,10 10,34 38,34" fill="#4285F4"/></svg>',
+      instagram: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#FF0069"/><rect x="13" y="13" width="22" height="22" rx="6" stroke="#FFF" stroke-width="3" fill="none"/><circle cx="24" cy="24" r="5" stroke="#FFF" stroke-width="3" fill="none"/></svg>',
+      x: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#000"/><path d="M14 13L34 35M34 13L14 35" stroke="#FFF" stroke-width="4" stroke-linecap="round"/></svg>',
+      twitter: '<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#000"/><path d="M14 13L34 35M34 13L14 35" stroke="#FFF" stroke-width="4" stroke-linecap="round"/></svg>',
+      reddit: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#FF4500"/><circle cx="24" cy="26" r="11" fill="#FFF"/></svg>',
+    };
+
+    const SYS_PATHS = {
+      Power: '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>',
+      Volume2: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+      Volume1: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>',
+      VolumeX: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>',
+      Mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>',
+      MicOff: '<line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><line x1="12" y1="19" x2="12" y2="22"/>',
+      PlayPause: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
+      SkipForward: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
+      SkipBack: '<polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/>',
+      Camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+      Activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+      Lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+      Clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+      Settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+      Layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+      Calculator: '<rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/>',
+      Sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>',
+      Command: '<path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/>'
+    };
+
+    function renderIconHtml(icon, color) {
+      if (!icon) icon = 'Command';
+      if (icon.startsWith('data:image/') || icon.startsWith('http')) {
+        return `<img src="${icon}" alt="" />`;
+      }
+      const norm = icon.toLowerCase().replace(/[\s\-_.]/g, '');
+      if (BRAND_SVGS[norm]) {
+        return BRAND_SVGS[norm];
+      }
+      const sysPath = SYS_PATHS[icon] || SYS_PATHS.Command;
+      const stroke = color || '#94A3B8';
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${sysPath}</svg>`;
+    }
+
+    let ws = null;
+    let currentState = null;
+    let osdTimer = null;
+    let activePin = new URLSearchParams(window.location.search).get('pin') || '';
+    const tileRefs = {};
+
+    function initGrid() {
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '';
+      LAYOUT.forEach(def => {
+        const btn = document.createElement('button');
+        btn.className = 'key empty ' + def.cls;
+        btn.onclick = () => triggerKey(def.id);
+        btn.innerHTML = `
+          <div class="key-top"><span>${def.def}</span><span class="accent-dot"></span></div>
+          <div class="key-icon"></div>
+          <div class="key-label">Empty</div>
+        `;
+        tileRefs[def.id] = btn;
+        grid.appendChild(btn);
+      });
+    }
+
+    function applyState(state) {
+      currentState = state;
+      document.getElementById('profileTitle').textContent = state.profile_name || 'NumDeck';
+      const dot = document.getElementById('modeDot');
+      dot.className = 'dot' + (state.deck_mode ? (state.active_layer === 1 ? ' layer-b' : ' active') : '');
+
+      const layerBtn = document.getElementById('layerBtn');
+      layerBtn.textContent = state.active_layer === 1 ? 'Layer B' : 'Layer A';
+      layerBtn.className = 'pill ' + (state.active_layer === 1 ? 'purple' : 'blue');
+
+      const modeBtn = document.getElementById('modeBtn');
+      modeBtn.textContent = state.deck_mode ? 'Deck ON' : 'Normal';
+      modeBtn.className = 'pill ' + (state.deck_mode ? 'green' : '');
+
+      document.getElementById('deckWrap').className = 'deck-wrap' + (state.active_layer === 1 ? ' layer-b' : '');
+
+      const map = state.keys || {};
+      LAYOUT.forEach(def => {
+        const el = tileRefs[def.id];
+        if (!el) return;
+        const item = map[def.id];
+        const dotEl = el.querySelector('.accent-dot');
+        const iconEl = el.querySelector('.key-icon');
+        const labelEl = el.querySelector('.key-label');
+        if (item && item.has_action) {
+          el.classList.remove('empty');
+          dotEl.style.background = item.color || '#3B82F6';
+          iconEl.innerHTML = renderIconHtml(item.icon, item.color);
+          labelEl.textContent = item.label || def.def;
+        } else {
+          el.classList.add('empty');
+          dotEl.style.background = 'transparent';
+          iconEl.innerHTML = '<span style="font-size:16px;color:#334155">+</span>';
+          labelEl.textContent = 'Empty';
+        }
+      });
+    }
+
+    function flashKey(keyId) {
+      const el = tileRefs[keyId];
+      if (!el) return;
+      el.classList.add('triggered');
+      setTimeout(() => el.classList.remove('triggered'), 220);
+    }
+
+    function showAudioOsd(osd) {
+      const box = document.getElementById('audioOsd');
+      document.getElementById('osdIcon').innerHTML = `<span style="display:inline-flex;width:18px;height:18px">${renderIconHtml(osd.icon, osd.is_muted ? '#EF4444' : '#60A5FA')}</span>`;
+      document.getElementById('osdName').textContent = osd.active ? osd.display_name : `${osd.display_name} (No Audio)`;
+      const pctEl = document.getElementById('osdPct');
+      const fillEl = document.getElementById('osdFill');
+      if (!osd.active) {
+        pctEl.textContent = 'INACTIVE';
+        pctEl.className = 'osd-pct';
+        fillEl.style.width = '0%';
+      } else if (osd.is_muted) {
+        pctEl.textContent = `MUTED (${osd.volume}%)`;
+        pctEl.className = 'osd-pct muted';
+        fillEl.className = 'osd-fill muted';
+        fillEl.style.width = osd.volume + '%';
+      } else {
+        pctEl.textContent = osd.volume + '%';
+        pctEl.className = 'osd-pct';
+        fillEl.className = 'osd-fill';
+        fillEl.style.width = osd.volume + '%';
+      }
+      box.classList.add('show');
+      clearTimeout(osdTimer);
+      osdTimer = setTimeout(() => box.classList.remove('show'), 2200);
+    }
+
+    function triggerKey(keyId) {
+      flashKey(keyId);
+      if (ws && ws.readyState === 1 && currentState && currentState.allow_touch_trigger) {
+        ws.send(JSON.stringify({ type: 'trigger_key', key_id: keyId }));
+      }
+    }
+
+    function sendLayerToggle() {
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({ type: 'toggle_layer' }));
+      }
+    }
+
+    function sendDeckToggle() {
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({ type: 'toggle_deck_mode' }));
+      }
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+
+    function submitPin() {
+      activePin = document.getElementById('pinInput').value.trim();
+      document.getElementById('pinScreen').classList.remove('show');
+      connectWs();
+    }
+
+    function connectWs() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const qs = activePin ? `?pin=${encodeURIComponent(activePin)}` : '';
+      ws = new WebSocket(`${proto}//${location.host}/ws${qs}`);
+
+      ws.onopen = () => {
+        const badge = document.getElementById('connBadge');
+        badge.textContent = 'Live';
+        badge.className = 'pill green';
+        document.getElementById('pinScreen').classList.remove('show');
+      };
+
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'state') {
+            applyState(msg);
+          } else if (msg.type === 'key_triggered') {
+            flashKey(msg.key_id);
+          } else if (msg.type === 'audio_osd') {
+            showAudioOsd(msg);
+          } else if (msg.type === 'auth_required') {
+            document.getElementById('pinMsg').textContent = msg.reason || 'Enter 4-digit PIN shown on your PC.';
+            document.getElementById('pinScreen').classList.add('show');
+          }
+        } catch (_) {}
+      };
+
+      ws.onclose = () => {
+        const badge = document.getElementById('connBadge');
+        badge.textContent = 'Reconnecting';
+        badge.className = 'pill red';
+        setTimeout(() => {
+          if (!document.getElementById('pinScreen').classList.contains('show')) {
+            connectWs();
+          }
+        }, 1500);
+      };
+    }
+
+    initGrid();
+    connectWs();
+  </script>
+</body>
+</html>

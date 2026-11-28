@@ -1,6 +1,6 @@
 import React from 'react';
-import { Home, LayoutGrid, Settings, Power } from 'lucide-react';
-import { NavTab } from '../types';
+import { Home, LayoutGrid, Settings, Power, Sliders, MonitorSmartphone } from 'lucide-react';
+import { HudMode, NavTab } from '../types';
 
 interface SidebarProps {
   currentTab: NavTab;
@@ -8,6 +8,9 @@ interface SidebarProps {
   isDeckMode: boolean;
   onToggleDeckMode: () => void;
   activeProfileName: string;
+  hudMode?: HudMode;
+  linkRunning?: boolean;
+  linkClients?: number;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -16,11 +19,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isDeckMode,
   onToggleDeckMode,
   activeProfileName,
+  hudMode = 'Peek',
+  linkRunning = false,
+  linkClients = 0,
 }) => {
-  const navItems = [
-    { id: 'home' as NavTab, label: 'Home', icon: Home },
-    { id: 'deck' as NavTab, label: 'My Deck', icon: LayoutGrid },
-    { id: 'settings' as NavTab, label: 'Settings', icon: Settings },
+  const navItems: Array<{
+    id: NavTab;
+    label: string;
+    icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
+    badge?: string;
+    badgeGreen?: boolean;
+  }> = [
+    { id: 'home', label: 'Home', icon: Home },
+    { id: 'deck', label: 'My Deck', icon: LayoutGrid },
+    { id: 'mixer', label: 'Audio Mixer', icon: Sliders, badge: 'GoXLR' },
+    {
+      id: 'hud',
+      label: 'HUD & Link',
+      icon: MonitorSmartphone,
+      badge: linkRunning ? `Link ${linkClients}` : hudMode !== 'Off' ? hudMode : undefined,
+      badgeGreen: linkRunning,
+    },
+    { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
   return (
@@ -52,14 +72,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onSelectTab(item.id);
                   e.currentTarget.blur();
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold cursor-pointer ${
                   isActive
                     ? 'bg-[#182030] text-[#3B82F6] border border-[#2B3A54]'
                     : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#121620] border border-transparent'
                 }`}
               >
-                <Icon size={16} strokeWidth={isActive ? 2.5 : 2} className={isActive ? 'text-[#3B82F6]' : 'text-[#64748B]'} />
-                <span>{item.label}</span>
+                <div className="flex items-center gap-3">
+                  <Icon
+                    size={16}
+                    strokeWidth={isActive ? 2.5 : 2}
+                    className={isActive ? 'text-[#3B82F6]' : 'text-[#64748B]'}
+                  />
+                  <span>{item.label}</span>
+                </div>
+                {item.badge && (
+                  <span
+                    className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase ${
+                      item.badgeGreen
+                        ? 'bg-[#10B981]/15 text-[#34D399]'
+                        : 'bg-[#1A2130] text-[#64748B]'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
               </button>
             );
           })}

@@ -1,6 +1,59 @@
 export type EngineMode = 'Normal' | 'Deck' | 'Calibrating';
 
-export type NavTab = 'home' | 'deck' | 'settings';
+export type NavTab = 'home' | 'deck' | 'mixer' | 'hud' | 'settings';
+
+export type HudMode = 'Off' | 'Pinned' | 'Peek';
+
+export interface HudSettings {
+  mode: HudMode;
+  dock_position: string;
+  custom_x?: number;
+  custom_y?: number;
+  opacity: number;
+  scale: number;
+  peek_duration_ms: number;
+  click_through: boolean;
+  show_volume_osd: boolean;
+}
+
+export interface LinkSettings {
+  enabled: boolean;
+  port: number;
+  require_pin: boolean;
+  pin: string;
+  allow_touch_trigger: boolean;
+}
+
+export interface LinkStatus {
+  running: boolean;
+  url: string;
+  base_url: string;
+  ip: string;
+  port: number;
+  pin: string;
+  require_pin: boolean;
+  connected_clients: number;
+  error?: string;
+}
+
+export interface AudioSessionInfo {
+  id: string;
+  exe_name: string;
+  display_name: string;
+  volume: number;
+  is_muted: boolean;
+  is_system: boolean;
+}
+
+export interface AudioOsdEvent {
+  target: string;
+  display_name: string;
+  icon: string;
+  volume: number;
+  is_muted: boolean;
+  active: boolean;
+  timestamp_ms: number;
+}
 
 export interface KeySignature {
   vk_code: number;
@@ -34,6 +87,7 @@ export type ActionConfig =
   | { type: 'ToggleDeckMode'; payload?: undefined }
   | { type: 'ToggleLayer'; payload?: undefined }
   | { type: 'SwitchLayer'; payload: { layer: number } }
+  | { type: 'AppVolume'; payload: { target: string; operation: string; amount: number } }
   | { type: 'Passthrough'; payload?: undefined };
 
 export interface ActionStep {
@@ -92,6 +146,8 @@ export interface AppSettings {
   global_hotkey?: GlobalHotkeyConfig;
   auto_profile_switching?: boolean;
   active_layer?: number;
+  hud?: HudSettings;
+  link?: LinkSettings;
 }
 
 export interface CalibrationProfile {

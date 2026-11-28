@@ -6,11 +6,11 @@ use std::collections::{HashMap, HashSet};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 #[cfg(target_os = "windows")]
 use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WPARAM};
 #[cfg(target_os = "windows")]
@@ -52,6 +52,8 @@ static LAST_HARDWARE_KEYBOARD: parking_lot::RwLock<Option<String>> = parking_lot
 static DETECTING_KEYBOARD: AtomicBool = AtomicBool::new(false);
 #[cfg(target_os = "windows")]
 static DEVICE_HANDLE_CACHE: parking_lot::RwLock<Option<HashMap<isize, String>>> = parking_lot::RwLock::new(None);
+#[cfg(target_os = "windows")]
+static LAST_AUDIO_REPEAT_MS: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(target_os = "windows")]
 pub fn parse_modifiers_and_vk(config: &GlobalHotkeyConfig) -> (u32, u32) {
@@ -542,6 +544,14 @@ fn run_worker_loop(
                             let is_deck = new_mode == EngineMode::Deck;
                             log::info!("Deck mode toggled via action to: {:?}", new_mode);
                             let _ = app.emit("deck-mode-changed", is_deck);
+                            if let Some(ctx) = app.try_state::<crate::AppContext>() {
+                                if let Some(hud) = ctx.hud_ctrl.read().as_ref() {
+                                    hud.wake_for_key();
+                                }
+                                if let Some(link) = ctx.link_server.read().as_ref() {
+                                    link.broadcast_current_state();
+                                }
+                            }
                         }
                         ActionConfig::ToggleLayer => {
                             let mut layer = state.active_layer.write();
@@ -550,11 +560,27 @@ fn run_worker_loop(
                             drop(layer);
                             log::info!("Layer toggled to: {}", new_layer);
                             let _ = app.emit("layer-changed", new_layer);
+                            if let Some(ctx) = app.try_state::<crate::AppContext>() {
+                                if let Some(hud) = ctx.hud_ctrl.read().as_ref() {
+                                    hud.wake_for_key();
+                                }
+                                if let Some(link) = ctx.link_server.read().as_ref() {
+                                    link.broadcast_current_state();
+                                }
+                            }
                         }
                         ActionConfig::SwitchLayer { layer: target_layer } => {
                             *state.active_layer.write() = target_layer;
                             log::info!("Layer switched to: {}", target_layer);
                             let _ = app.emit("layer-changed", target_layer);
+                            if let Some(ctx) = app.try_state::<crate::AppContext>() {
+                                if let Some(hud) = ctx.hud_ctrl.read().as_ref() {
+                                    hud.wake_for_key();
+                                }
+                                if let Some(link) = ctx.link_server.read().as_ref() {
+                                    link.broadcast_current_state();
+                                }
+                            }
                         }
                         ActionConfig::SwitchProfile { profile_id } => {
                             log::info!("Switching profile to: {}", profile_id);
@@ -563,28 +589,60 @@ fn run_worker_loop(
                         ActionConfig::NavigateFolder { folder_id } => {
                             *state.active_folder_id.write() = Some(folder_id.clone());
                             let _ = app.emit("folder-changed", Some(folder_id));
+                            if let Some(ctx) = app.try_state::<crate::AppContext>() {
+                                if let Some(link) = ctx.link_server.read().as_ref() {
+                                    link.broadcast_current_state();
+                                }
+                            }
                         }
                         ActionConfig::BackToRootFolder => {
                             *state.active_folder_id.write() = None;
                             let _ = app.emit("folder-changed", None::<String>);
+                            if let Some(ctx) = app.try_state::<crate::AppContext>() {
+                                if let Some(link) = ctx.link_server.read().as_ref() {
+                                    link.broadcast_current_state();
+                                }
+                            }
                         }
                         other => {
-                            if let Err(e) = ActionExecutor::execute(other) {
-                                log::error!("Action execution failed: {}", e);
-                                let _ = app.emit("action-error", e.clone());
-                                if let Some(ref mut f) = log_file {
-                                    let _ = writeln!(f, "   └─ [ACTION ERROR] for key '{}': {}", key_id, e);
+                            match ActionExecutor::execute_with_osd(other) {
+                                Ok(osd_opt) => {
+                                    if let Some(osd) = osd_opt {
+                                        let _ = app.emit("audio-osd", osd.clone());
+                                        if let Some(ctx) = app.try_state::<crate::AppContext>() {
+                                            if let Some(hud) = ctx.hud_ctrl.read().as_ref() {
+                                                hud.wake_for_volume();
+                                            }
+                                            if let Some(link) = ctx.link_server.read().as_ref() {
+                                                link.broadcast_audio_osd(&osd);
+                                            }
+                                        }
+                                    }
+                                    if let Some(ref mut f) = log_file {
+                                        let _ = writeln!(f, "   └─ [ACTION EXECUTED] for key '{}' ({}) -> SUCCESS", key_id, action_summary);
+                                    }
                                 }
-                            } else {
-                                if let Some(ref mut f) = log_file {
-                                    let _ = writeln!(f, "   └─ [ACTION EXECUTED] for key '{}' ({}) -> SUCCESS", key_id, action_summary);
+                                Err(e) => {
+                                    log::error!("Action execution failed: {}", e);
+                                    let _ = app.emit("action-error", e.clone());
+                                    if let Some(ref mut f) = log_file {
+                                        let _ = writeln!(f, "   └─ [ACTION ERROR] for key '{}': {}", key_id, e);
+                                    }
                                 }
                             }
                         }
                     }
 
-                    // Emit key triggered event to UI for visual illumination
-                    let _ = app.emit("deck-key-triggered", key_id);
+                    // Emit key triggered event to UI, Smart HUD, and NumDeck Link phones
+                    let _ = app.emit("deck-key-triggered", key_id.clone());
+                    if let Some(ctx) = app.try_state::<crate::AppContext>() {
+                        if let Some(hud) = ctx.hud_ctrl.read().as_ref() {
+                            hud.wake_for_key();
+                        }
+                        if let Some(link) = ctx.link_server.read().as_ref() {
+                            link.broadcast_key_triggered(&key_id);
+                        }
+                    }
                 }
 
                 WorkerMessage::Telemetry(t) => {
@@ -652,6 +710,11 @@ fn run_worker_loop(
                     *state.mode.write() = EngineMode::Normal;
                     let _ = app.emit("deck-mode-changed", false);
                     let _ = app.emit("emergency-reset", ());
+                    if let Some(ctx) = app.try_state::<crate::AppContext>() {
+                        if let Some(link) = ctx.link_server.read().as_ref() {
+                            link.broadcast_current_state();
+                        }
+                    }
                 }
 
                 WorkerMessage::KeyboardDeviceDetected(device_id) => {
@@ -684,6 +747,14 @@ fn run_worker_loop(
                     let is_deck = new_mode == EngineMode::Deck;
                     log::info!("Global hotkey toggled Deck Mode to: {:?}", new_mode);
                     let _ = app.emit("deck-mode-changed", is_deck);
+                    if let Some(ctx) = app.try_state::<crate::AppContext>() {
+                        if let Some(hud) = ctx.hud_ctrl.read().as_ref() {
+                            hud.wake_for_key();
+                        }
+                        if let Some(link) = ctx.link_server.read().as_ref() {
+                            link.broadcast_current_state();
+                        }
+                    }
                 }
 
                 WorkerMessage::ForegroundAppChanged(exe_name) => {
@@ -708,6 +779,14 @@ fn run_worker_loop(
                                 *state.active_profile.write() = target_profile.clone();
                                 *state.active_folder_id.write() = None;
                                 let _ = app.emit("profile-switched", target_profile.id.clone());
+                                if let Some(ctx) = app.try_state::<crate::AppContext>() {
+                                    if let Some(hud) = ctx.hud_ctrl.read().as_ref() {
+                                        hud.wake_for_key();
+                                    }
+                                    if let Some(link) = ctx.link_server.read().as_ref() {
+                                        link.broadcast_current_state();
+                                    }
+                                }
                             }
                         }
                     }
@@ -1175,6 +1254,24 @@ unsafe extern "system" fn low_level_keyboard_proc(
                                         key_id: key_id.clone(),
                                         action: action.clone(),
                                     });
+                                }
+                            }
+                        } else if let Some(assign) = assignment {
+                            // Hold-to-slide smooth volume repeat for AppVolume up/down
+                            if let Some(ActionConfig::AppVolume { operation, .. }) = &assign.action {
+                                if operation == "volume_up" || operation == "volume_down" {
+                                    let now = current_time_ms();
+                                    let prev = LAST_AUDIO_REPEAT_MS.load(Ordering::Relaxed);
+                                    if now.saturating_sub(prev) >= 55 {
+                                        LAST_AUDIO_REPEAT_MS.store(now, Ordering::Relaxed);
+                                        if let Some(action) = &assign.action {
+                                            queued_action_str = Some(format!("{:?} (slide)", action));
+                                            let _ = hook_data.worker_tx.send(WorkerMessage::ExecuteAction {
+                                                key_id: key_id.clone(),
+                                                action: action.clone(),
+                                            });
+                                        }
+                                    }
                                 }
                             }
                         }

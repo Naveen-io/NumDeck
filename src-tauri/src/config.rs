@@ -118,6 +118,242 @@ impl ConfigManager {
         }
     }
 
+    /// Generates a pre-configured Virtual GoXLR per-app audio mixer keypad layout
+    pub fn create_goxlr_mixer_keys() -> HashMap<String, KeyAssignment> {
+        let mut m = HashMap::new();
+        m.insert(
+            "numpad_numlock".to_string(),
+            KeyAssignment {
+                key_id: "numpad_numlock".to_string(),
+                label: "Deck Toggle".to_string(),
+                icon: "Power".to_string(),
+                color: Some("#397BFF".to_string()),
+                action: Some(ActionConfig::ToggleDeckMode),
+            },
+        );
+        m.insert(
+            "numpad_divide".to_string(),
+            KeyAssignment {
+                key_id: "numpad_divide".to_string(),
+                label: "Play/Pause".to_string(),
+                icon: "PlayPause".to_string(),
+                color: Some("#10B981".to_string()),
+                action: Some(ActionConfig::SystemMedia {
+                    command: "play_pause".to_string(),
+                }),
+            },
+        );
+        m.insert(
+            "numpad_multiply".to_string(),
+            KeyAssignment {
+                key_id: "numpad_multiply".to_string(),
+                label: "Next Track".to_string(),
+                icon: "SkipForward".to_string(),
+                color: Some("#1DB954".to_string()),
+                action: Some(ActionConfig::SystemMedia {
+                    command: "next_track".to_string(),
+                }),
+            },
+        );
+        m.insert(
+            "numpad_subtract".to_string(),
+            KeyAssignment {
+                key_id: "numpad_subtract".to_string(),
+                label: "Master -".to_string(),
+                icon: "Volume1".to_string(),
+                color: Some("#94A3B8".to_string()),
+                action: Some(ActionConfig::AppVolume {
+                    target: "master".to_string(),
+                    operation: "volume_down".to_string(),
+                    amount: 0.05,
+                }),
+            },
+        );
+        m.insert(
+            "numpad_add".to_string(),
+            KeyAssignment {
+                key_id: "numpad_add".to_string(),
+                label: "Master +".to_string(),
+                icon: "Volume2".to_string(),
+                color: Some("#3B82F6".to_string()),
+                action: Some(ActionConfig::AppVolume {
+                    target: "master".to_string(),
+                    operation: "volume_up".to_string(),
+                    amount: 0.05,
+                }),
+            },
+        );
+        // Column 1 (7 / 4 / 1): Spotify Mixer Channel
+        m.insert(
+            "numpad_7".to_string(),
+            KeyAssignment {
+                key_id: "numpad_7".to_string(),
+                label: "Spotify +".to_string(),
+                icon: "spotify".to_string(),
+                color: Some("#1DB954".to_string()),
+                action: Some(ActionConfig::AppVolume {
+                    target: "spotify.exe".to_string(),
+                    operation: "volume_up".to_string(),
+                    amount: 0.05,
+                }),
+            },
+        );
+        m.insert(
+            "numpad_4".to_string(),
+            KeyAssignment {
+                key_id: "numpad_4".to_string(),
+                label: "Spotify -".to_string(),
+                icon: "spotify".to_string(),
+                color: Some("#15803D".to_string()),
+                action: Some(ActionConfig::AppVolume {
+                    target: "spotify.exe".to_string(),
+                    operation: "volume_down".to_string(),
+                    amount: 0.05,
+                }),
+            },
+        );
+        m.insert(
+            "numpad_1".to_string(),
+            KeyAssignment {
+                key_id: "numpad_1".to_string(),
+                label: "Spotify Mute".to_string(),
+                icon: "VolumeX".to_string(),
+                color: Some("#1DB954".to_string()),
+                action: Some(ActionConfig::AppVolume {
+                    target: "spotify.exe".to_string(),
+                    operation: "mute_toggle".to_string(),
+                    amount: 0.05,
+                }),
+            },
+        );
+        // Column 2 (8 / 5 / 2): Discord Mixer Channel
+        m.insert(
+            "numpad_8".to_string(),
+            KeyAssignment {
+                key_id: "numpad_8".to_string(),
+                label: "Discord +".to_string(),
+                icon: "discord".to_string(),
+                color: Some("#5865F2".to_string()),
+                action: Some(ActionConfig::AppVolume {
+                    target: "discord.exe".to_string(),
+                    operation: "volume_up".to_string(),
+                    amount: 0.05,
+                }),
+            },
+        );
+        m.insert(
+            "numpad_5".to_string(),
+            KeyAssignment {
+                key_id: "numpad_5".to_string(),
+                label: "Discord -".to_string(),
+                icon: "discord".to_string(),
+                color: Some("#4338CA".to_string()),
+                action: Some(ActionConfig::AppVolume {
+                    target: "discord.exe".to_string(),
+                    operation: "volume_down".to_string(),
+                    amount: 0.05,
+                }),
+            },
+        );
+        m.insert(
+            "numpad_2".to_string(),
+            KeyAssignment {
+                key_id: "numpad_2".to_string(),
+                label: "Discord Mute".to_string(),
+                icon: "VolumeX".to_string(),
+                color: Some("#5865F2".to_string()),
+                action: Some(ActionConfig::AppVolume {
+                    target: "discord.exe".to_string(),
+                    operation: "mute_toggle".to_string(),
+                    amount: 0.05,
+                }),
+            },
+        );
+        // Column 3 (9 / 6 / 3): Active Game / Foreground Window Channel
+        m.insert(
+            "numpad_9".to_string(),
+            KeyAssignment {
+                key_id: "numpad_9".to_string(),
+                label: "Game +".to_string(),
+                icon: "Activity".to_string(),
+                color: Some("#F59E0B".to_string()),
+                action: Some(ActionConfig::AppVolume {
+                    target: "active_window".to_string(),
+                    operation: "volume_up".to_string(),
+                    amount: 0.05,
+                }),
+            },
+        );
+        m.insert(
+            "numpad_6".to_string(),
+            KeyAssignment {
+                key_id: "numpad_6".to_string(),
+                label: "Game -".to_string(),
+                icon: "Activity".to_string(),
+                color: Some("#D97706".to_string()),
+                action: Some(ActionConfig::AppVolume {
+                    target: "active_window".to_string(),
+                    operation: "volume_down".to_string(),
+                    amount: 0.05,
+                }),
+            },
+        );
+        m.insert(
+            "numpad_3".to_string(),
+            KeyAssignment {
+                key_id: "numpad_3".to_string(),
+                label: "Game Mute".to_string(),
+                icon: "VolumeX".to_string(),
+                color: Some("#F59E0B".to_string()),
+                action: Some(ActionConfig::AppVolume {
+                    target: "active_window".to_string(),
+                    operation: "mute_toggle".to_string(),
+                    amount: 0.05,
+                }),
+            },
+        );
+        // Bottom row & Enter
+        m.insert(
+            "numpad_0".to_string(),
+            KeyAssignment {
+                key_id: "numpad_0".to_string(),
+                label: "Mic Mute".to_string(),
+                icon: "MicOff".to_string(),
+                color: Some("#EF4444".to_string()),
+                action: Some(ActionConfig::AppVolume {
+                    target: "mic".to_string(),
+                    operation: "mute_toggle".to_string(),
+                    amount: 0.05,
+                }),
+            },
+        );
+        m.insert(
+            "numpad_decimal".to_string(),
+            KeyAssignment {
+                key_id: "numpad_decimal".to_string(),
+                label: "Master Mute".to_string(),
+                icon: "VolumeX".to_string(),
+                color: Some("#EF4444".to_string()),
+                action: Some(ActionConfig::AppVolume {
+                    target: "master".to_string(),
+                    operation: "mute_toggle".to_string(),
+                    amount: 0.05,
+                }),
+            },
+        );
+        m.insert(
+            "numpad_enter".to_string(),
+            KeyAssignment {
+                key_id: "numpad_enter".to_string(),
+                label: "Layer A/B".to_string(),
+                icon: "Layers".to_string(),
+                color: Some("#8B5CF6".to_string()),
+                action: Some(ActionConfig::ToggleLayer),
+            },
+        );
+        m
+    }
+
     fn create_general_profile() -> Profile {
         let mut keys = HashMap::new();
 
@@ -576,7 +812,7 @@ impl ConfigManager {
             name: "Gaming".to_string(),
             icon: "Gamepad2".to_string(),
             keys,
-            layer_b_keys: HashMap::new(),
+            layer_b_keys: Self::create_goxlr_mixer_keys(),
             folders: vec![],
             app_association: Some("steam.exe".to_string()),
         }

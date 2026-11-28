@@ -1,5 +1,5 @@
 import React from 'react';
-import { Profile, KeyboardDeviceInfo, GlobalHotkeyConfig } from '../types';
+import { Profile, KeyboardDeviceInfo, GlobalHotkeyConfig, HudMode } from '../types';
 import { 
   ChevronDown, 
   Folder, 
@@ -7,7 +7,9 @@ import {
   Power,
   CheckCircle2,
   SlidersHorizontal,
-  Keyboard
+  Keyboard,
+  Monitor,
+  Smartphone
 } from 'lucide-react';
 
 interface TopBarProps {
@@ -29,6 +31,10 @@ interface TopBarProps {
   globalHotkey?: GlobalHotkeyConfig;
   onOpenSettings?: () => void;
   isTargetConnected?: boolean;
+  hudMode?: HudMode;
+  linkRunning?: boolean;
+  linkClients?: number;
+  onOpenHudAndLink?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -50,6 +56,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   globalHotkey,
   onOpenSettings,
   isTargetConnected = true,
+  hudMode = 'Peek',
+  linkRunning = false,
+  linkClients = 0,
+  onOpenHudAndLink,
 }) => {
   const currentProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0];
   const currentFolder = activeFolderId && currentProfile
@@ -145,7 +155,31 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* Hardware Status & Controls */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
+        {/* Smart HUD + Link Quick Status Pill */}
+        {onOpenHudAndLink && (
+          <button
+            tabIndex={-1}
+            onClick={(e) => {
+              onOpenHudAndLink();
+              e.currentTarget.blur();
+            }}
+            className={`hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
+              linkRunning
+                ? 'bg-[#10B981]/10 border-[#10B981]/35 text-[#34D399]'
+                : hudMode !== 'Off'
+                ? 'bg-[#131722] border-[#202736] text-[#94A3B8] hover:text-[#F1F5F9]'
+                : 'bg-[#131722] border-[#202736] text-[#64748B] hover:text-[#94A3B8]'
+            }`}
+            title="Configure Smart HUD Floating Overlay & Phone Link"
+          >
+            {linkRunning ? <Smartphone size={12} /> : <Monitor size={12} className={hudMode !== 'Off' ? 'text-[#3B82F6]' : ''} />}
+            <span>
+              {linkRunning ? `Link (${linkClients})` : `HUD: ${hudMode}`}
+            </span>
+          </button>
+        )}
+
         {/* Global Hotkey Badge */}
         {globalHotkey && globalHotkey.enabled && (
           <button

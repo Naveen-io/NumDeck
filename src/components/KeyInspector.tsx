@@ -73,6 +73,17 @@ export const KeyInspector: React.FC<KeyInspectorProps> = ({
         return { typeName: 'Layer Toggle', detail: 'Switch between Layer A and Layer B' };
       case 'SwitchLayer':
         return { typeName: 'Layer Switch', detail: `Switch to Layer ${act.payload?.layer === 1 ? 'B' : 'A'}` };
+      case 'AppVolume': {
+        const opLabel =
+          act.payload.operation === 'volume_up'
+            ? `+${Math.round(act.payload.amount * 100)}%`
+            : act.payload.operation === 'volume_down'
+            ? `-${Math.round(act.payload.amount * 100)}%`
+            : act.payload.operation === 'mute_toggle'
+            ? 'Mute Toggle'
+            : `Set ${Math.round(act.payload.amount * 100)}%`;
+        return { typeName: 'Audio Mixer (GoXLR)', detail: `${act.payload.target} (${opLabel})` };
+      }
       case 'Passthrough':
         return { typeName: 'Default Key', detail: 'Native Windows Passthrough' };
       default:
@@ -100,6 +111,42 @@ export const KeyInspector: React.FC<KeyInspectorProps> = ({
       icon: 'Layers',
       color: '#8B5CF6',
       action: { type: 'ToggleLayer' },
+    },
+    {
+      label: 'Spotify +',
+      icon: 'spotify',
+      color: '#1DB954',
+      action: { type: 'AppVolume', payload: { target: 'spotify.exe', operation: 'volume_up', amount: 0.05 } },
+    },
+    {
+      label: 'Spotify -',
+      icon: 'spotify',
+      color: '#15803D',
+      action: { type: 'AppVolume', payload: { target: 'spotify.exe', operation: 'volume_down', amount: 0.05 } },
+    },
+    {
+      label: 'Discord +',
+      icon: 'discord',
+      color: '#5865F2',
+      action: { type: 'AppVolume', payload: { target: 'discord.exe', operation: 'volume_up', amount: 0.05 } },
+    },
+    {
+      label: 'Discord -',
+      icon: 'discord',
+      color: '#4338CA',
+      action: { type: 'AppVolume', payload: { target: 'discord.exe', operation: 'volume_down', amount: 0.05 } },
+    },
+    {
+      label: 'Game Vol +',
+      icon: 'Activity',
+      color: '#F59E0B',
+      action: { type: 'AppVolume', payload: { target: 'active_window', operation: 'volume_up', amount: 0.05 } },
+    },
+    {
+      label: 'Mic Mute',
+      icon: 'MicOff',
+      color: '#EF4444',
+      action: { type: 'AppVolume', payload: { target: 'mic', operation: 'mute_toggle', amount: 0.05 } },
     },
     {
       label: 'Chrome',

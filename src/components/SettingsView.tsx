@@ -630,15 +630,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <Keyboard size={22} strokeWidth={2.5} />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-[#F8FAFC]">NumDeck 2.0</h3>
-                    <span className="text-xs text-[#3B82F6] font-semibold">Focused Product Upgrade (Release)</span>
+                    <h3 className="text-base font-bold text-[#F8FAFC]">NumDeck 3.0</h3>
+                    <span className="text-xs text-[#3B82F6] font-semibold">Smart HUD, Virtual GoXLR &amp; Phone Link</span>
                   </div>
                 </div>
 
                 <p className="text-xs text-[#94A3B8] leading-relaxed">
                   NumDeck transforms any ordinary physical numeric keypad into a customizable Stream Deck-style control surface.
-                  Featuring Global Deck Mode Hotkeys, Two-Layer secondary keypads, Zero-Polling Automatic Profile Switching, and 
-                  dedicated USB device isolation so laptop keyboards are never hijacked.
+                  Featuring a floating Smart HUD overlay, Virtual GoXLR per-app Core Audio mixer, NumDeck Link mobile second-screen companion,
+                  Global Hotkeys, Two-Layer secondary keypads, Zero-Polling Profile Switching, and dedicated USB device isolation.
                 </p>
 
                 <div className="grid grid-cols-2 gap-3 text-xs pt-1">

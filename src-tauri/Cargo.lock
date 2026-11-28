@@ -1955,7 +1955,7 @@ dependencies = [
 
 [[package]]
 name = "numdeck"
-version = "2.0.0"
+version = "3.0.0"
 dependencies = [
  "crossbeam-channel",
  "log",
@@ -1965,6 +1965,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-log",
+ "windows",
  "windows-sys 0.59.0",
 ]
 

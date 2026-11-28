@@ -1,4 +1,5 @@
-use crate::types::ActionConfig;
+use crate::audio;
+use crate::types::{ActionConfig, AudioOsdEvent};
 use std::process::Command;
 use std::thread;
 use std::time::Duration;
@@ -20,24 +21,52 @@ pub struct ActionExecutor;
 
 impl ActionExecutor {
     pub fn execute(action: ActionConfig) -> Result<(), String> {
+        Self::execute_with_osd(action).map(|_| ())
+    }
+
+    pub fn execute_with_osd(action: ActionConfig) -> Result<Option<AudioOsdEvent>, String> {
         match action {
             ActionConfig::LaunchApp { path, arguments } => {
-                Self::launch_app(&path, arguments.as_deref())
+                Self::launch_app(&path, arguments.as_deref())?;
+                Ok(None)
             }
-            ActionConfig::OpenPath { path } => Self::open_path(&path),
-            ActionConfig::Hotkey { modifiers, key } => Self::send_hotkey(&modifiers, &key),
-            ActionConfig::TypeText { text } => Self::type_unicode_text(&text),
-            ActionConfig::SystemMedia { command } => Self::send_system_media(&command),
+            ActionConfig::OpenPath { path } => {
+                Self::open_path(&path)?;
+                Ok(None)
+            }
+            ActionConfig::Hotkey { modifiers, key } => {
+                Self::send_hotkey(&modifiers, &key)?;
+                Ok(None)
+            }
+            ActionConfig::TypeText { text } => {
+                Self::type_unicode_text(&text)?;
+                Ok(None)
+            }
+            ActionConfig::SystemMedia { command } => {
+                Self::send_system_media(&command)?;
+                Ok(None)
+            }
+            ActionConfig::AppVolume {
+                target,
+                operation,
+                amount,
+            } => {
+                let osd = audio::execute_app_volume(&target, &operation, amount)?;
+                Ok(Some(osd))
+            }
             ActionConfig::MultiAction { steps } => {
+                let mut last_osd = None;
                 for step in steps {
-                    if let Err(e) = Self::execute(step.action) {
-                        log::warn!("MultiAction step failed: {}", e);
+                    match Self::execute_with_osd(step.action) {
+                        Ok(Some(osd)) => last_osd = Some(osd),
+                        Ok(None) => {}
+                        Err(e) => log::warn!("MultiAction step failed: {}", e),
                     }
                     if step.delay_ms > 0 {
                         thread::sleep(Duration::from_millis(step.delay_ms));
                     }
                 }
-                Ok(())
+                Ok(last_osd)
             }
             // State-only or passthrough actions are handled directly by the hook engine
             ActionConfig::SwitchProfile { .. }
@@ -46,7 +75,7 @@ impl ActionExecutor {
             | ActionConfig::ToggleDeckMode
             | ActionConfig::ToggleLayer
             | ActionConfig::SwitchLayer { .. }
-            | ActionConfig::Passthrough => Ok(()),
+            | ActionConfig::Passthrough => Ok(None),
         }
     }
 
