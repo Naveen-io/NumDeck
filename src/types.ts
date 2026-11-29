@@ -153,6 +153,10 @@ export interface AppSettings {
   link?: LinkSettings;
   theme_id?: string;
   keypad_density?: 'cozy' | 'compact';
+  sfx_pack?: string;
+  sfx_volume?: number;
+  sfx_pitch?: number;
+  sfx_ui_clicks?: boolean;
 }
 
 export interface CalibrationProfile {

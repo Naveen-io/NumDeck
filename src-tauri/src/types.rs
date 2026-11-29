@@ -610,6 +610,14 @@ pub struct AppSettings {
     pub theme_id: Option<String>,
     #[serde(default)]
     pub keypad_density: Option<String>,
+    #[serde(default)]
+    pub sfx_pack: Option<String>,
+    #[serde(default)]
+    pub sfx_volume: Option<u8>,
+    #[serde(default)]
+    pub sfx_pitch: Option<i8>,
+    #[serde(default)]
+    pub sfx_ui_clicks: Option<bool>,
 }
 
 impl Default for AppSettings {
@@ -630,6 +638,10 @@ impl Default for AppSettings {
             link: LinkSettings::default(),
             theme_id: Some("midnight".to_string()),
             keypad_density: Some("cozy".to_string()),
+            sfx_pack: Some("thocky".to_string()),
+            sfx_volume: Some(45),
+            sfx_pitch: Some(0),
+            sfx_ui_clicks: Some(true),
         }
     }
 }

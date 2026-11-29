@@ -32,6 +32,7 @@ import { OnboardingModal } from './components/OnboardingModal';
 import NotificationStack, { type StackNotification } from './components/ui/notification-stack';
 import { LoaderOne } from './components/ui/loader';
 import { applyTheme } from './themes';
+import { playKeySfx, preloadActivePack } from './lib/keyboardSfx';
 import { ShieldAlert, Keyboard, CheckCircle2, Layers, Power } from 'lucide-react';
 
 const DEFAULT_HUD_SETTINGS: HudSettings = {
@@ -61,6 +62,10 @@ const MOCK_DATA: AppData = {
     active_profile_id: 'general',
     emergency_shortcut_enabled: true,
     sound_feedback: true,
+    sfx_pack: 'thocky',
+    sfx_volume: 45,
+    sfx_pitch: 0,
+    sfx_ui_clicks: true,
     run_at_startup: false,
     minimize_to_tray: false,
     hud: DEFAULT_HUD_SETTINGS,
@@ -321,10 +326,8 @@ export const App: React.FC = () => {
           ...prev.slice(0, 9),
         ]);
 
-        // Sound feedback
-        if (appData?.settings.sound_feedback) {
-          playAudioClick();
-        }
+        // Sound feedback (reads live settingsRef so newly selected switch/volume applies immediately)
+        playKeySfx(settingsRef.current, keyId);
       });
 
       unlistenProfile = await listen<string>('profile-switched', (e) => {
@@ -501,22 +504,17 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Audio click synthesizer using Web Audio API
-  const playAudioClick = () => {
-    try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      gain.gain.setValueAtTime(0.08, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.06);
-    } catch (_) {}
-  };
+  // Keep live settings accessible inside mount-time event listeners & pre-warm cached SFX
+  const settingsRef = useRef(appData?.settings);
+  useEffect(() => {
+    settingsRef.current = appData?.settings;
+  }, [appData?.settings]);
+
+  useEffect(() => {
+    if (appData?.settings) {
+      void preloadActivePack(appData.settings);
+    }
+  }, [appData?.settings?.sfx_pack]);
 
   // Deck Mode toggle
   const handleToggleDeckMode = async () => {
@@ -817,7 +815,12 @@ export const App: React.FC = () => {
               <NumpadDeck
                 assignments={currentAssignments}
                 selectedKeyId={selectedKeyId}
-                onSelectKey={(kId) => setSelectedKeyId(kId)}
+                onSelectKey={(kId) => {
+                  setSelectedKeyId(kId);
+                  if (appData.settings.sfx_ui_clicks ?? true) {
+                    playKeySfx(appData.settings, kId);
+                  }
+                }}
                 activeTriggeredKeyId={activeTriggeredKeyId}
                 isDeckMode={isDeckMode}
                 profileName={currentProfile?.name || 'General'}
@@ -845,7 +848,9 @@ export const App: React.FC = () => {
             settings={appData.settings}
             onUpdateSettings={async (updated) => {
               setAppData({ ...appData, settings: updated });
-              await invoke('save_settings', { settings: updated });
+              try {
+                await invoke('save_settings', { settings: updated });
+              } catch (_) {}
             }}
             calibration={appData.calibration}
             numLockOn={numLockOn}

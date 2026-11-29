@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Naveen-io/NumDeck/releases"><img src="https://img.shields.io/badge/Release-v3.1.1-blue?style=flat-square" alt="Release 3.1.1"></a>
+  <a href="https://github.com/Naveen-io/NumDeck/releases"><img src="https://img.shields.io/badge/Release-v3.2.0-blue?style=flat-square" alt="Release 3.2.0"></a>
   <a href="https://microsoft.com/windows"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&style=flat-square" alt="Windows 10/11"></a>
   <a href="https://kernel.org"><img src="https://img.shields.io/badge/Linux-Ubuntu%20%7C%20Debian%20%7C%20Arch%20%7C%20Fedora-FCC624?logo=linux&logoColor=black&style=flat-square" alt="Linux"></a>
   <a href="https://rust-lang.org"><img src="https://img.shields.io/badge/Backend-Rust%20%28Zero--Polling%29-DEA584?logo=rust&style=flat-square" alt="Rust Backend"></a>
@@ -37,22 +37,27 @@
 
 ---
 
-## What's New in NumDeck 3.1
+## What's New in NumDeck 3.2
 
-1. **Redesigned Studio UI, Single-Viewport Layouts & Themes**:
+1. **Mechanical Key Sounds Studio & Online Switch Packs (`Settings → Key Sounds`)**:
+   - **7 Built-in Instant Switch Profiles**: Choose **No Sound (Silent)**, **Thocky (Milky Yellow)**, **Cherry MX Blue**, **Cherry MX Brown**, **Cherry MX Red**, **Holy Panda (Lubed)**, or **Classic Typewriter** via zero-latency Web Audio synthesis.
+   - **Grab Real Sound Packs from the Internet**: One-click download & IndexedDB offline caching for real recorded switch packs (*Banana Split Lubed*, *NovelKeys Cream*, *Topre Purple Hybrid*, *Cherry MX Blue/Brown/Red/Black*, *Kailh Box Jade*, *Akko Lavender Purple*, *Everglide Oreo*) plus custom Mechvibes/Wayvibes GitHub URL import.
+   - **Low-Volume Tuning, Pitch & Instant Click Preview**: Fine SFX volume (`0–100%`) with quick presets (*Whisper 12%*, *Low 25%*, *Subtle 45%*), `-6` to `+6 st` pitch tuning, Live Sound Check Pad, and optional UI grid click feedback.
+
+2. **Redesigned Studio UI, Single-Viewport Layouts & Themes**:
    - **No-Scroll Overview & My Deck**: Clean, viewport-fitted layouts with a collapsible sidebar, header utility dock, `Ctrl+K` quick key search, and multi-color official brand icons.
    - **11 Built-in Themes**: Switch live between **Dark Modes** (*Midnight Slate*, *Obsidian Cyber*, *Nordic Forest*, *Royal Amethyst*), **Dark Pastels** (*Pastel Lavender*, *Pastel Mint*, *Pastel Peach*, *Pastel Rose Dusk*), and **Soft Pastels** (*Pastel Sky*, *Pastel Blossom*, *Pastel Matcha*).
 
-2. **NumDeck Smart HUD (Floating Desktop Overlay)**:
+3. **NumDeck Smart HUD (Floating Desktop Overlay)**:
    - Always-on-top, semi-transparent, non-focus-stealing (`WS_EX_NOACTIVATE`) overlay mirroring the exact 17-key physical layout with an interactive screen dock previewer.
    - **Portrait (`4×5`) & Landscape (`6×3` Wide Bar)**: Switch between vertical numpad mode and a sleek horizontal deck bar, dockable to corners or centered top/bottom edges.
    - **Peek Mode & Pinned Mode**: Pops up automatically on Deck Mode changes, profile/layer switches, key presses, or volume changes, or stays pinned with optional click-through.
 
-3. **Virtual GoXLR (Per-App Audio Mixer + Preloaded Presets)**:
+4. **Virtual GoXLR (Per-App Audio Mixer + Preloaded Presets)**:
    - Native Windows Core Audio COM (`IAudioSessionManager2`, `ISimpleAudioVolume`, `IAudioEndpointVolume`) & Linux `pactl` per-application volume control.
    - Includes **4 1-Click Mixer Presets** (*Streamer & Gamer*, *Creator & OBS Studio*, *Focus & Media*, *Meetings & Calls*) plus **8 Preloaded App Strips** (*Spotify*, *Discord*, *Chrome*, *Edge*, *OBS Studio*, *VLC*, *Firefox*, *Teams*) with instant Layer B key column binding and live OSD popups.
 
-4. **NumDeck Link (Phone / Tablet Second Screen)**:
+5. **NumDeck Link (Phone / Tablet Second Screen)**:
    - Built-in local LAN HTTP + RFC 6455 WebSocket server with auto-refreshing QR code pairing, multi-IP switching for Wi-Fi/hotspots, WebSocket heartbeat keepalive, and optional 4-digit PIN lock.
    - Place any smartphone or tablet next to your physical numpad in **Portrait (`4×5`)** or **Landscape (`6×3` Wide Bar)** with **Auto-Rotate** detection.
 
@@ -64,13 +69,13 @@
 
 ---
 
-## Release Artifacts & SHA-256 Checksums (v3.1.1)
+## Release Artifacts & SHA-256 Checksums (v3.2.0)
 
 | File | Type | SHA-256 Checksum |
 | :--- | :--- | :--- |
-| **`NumDeck_3.1.1_x64-setup.exe`** (`NumDeck-Windows-Setup.exe`) | NSIS Installer | `1B98D48A1081A1FFA0363D2C99FEA87670894DD39E10F9A00D29B2A5FE345BF2` |
-| **`NumDeck_3.1.1_x64_en-US.msi`** (`NumDeck-Windows-Installer.msi`) | MSI Package | `F37B256F2B8E002B8687219CD7E226D32AC518B1F9A780431B87629C84145428` |
-| **`numdeck.exe`** (`NumDeck-Windows-Portable.exe`) | Standalone Portable | `4EADC27986E6F88B1C4017774612AEEC454018EB498536F6BB299287E83B4898` |
+| **`NumDeck_3.2.0_x64-setup.exe`** (`NumDeck-Windows-Setup.exe`) | NSIS Installer | `FE2AAF87E4521FEBF271CECBE48CCF09DA68A7CDCEBA5ED7CE49812635D5BA5B` |
+| **`NumDeck_3.2.0_x64_en-US.msi`** (`NumDeck-Windows-Installer.msi`) | MSI Package | `0397310C8B61456DB49A60B4331E7F43EDDF1D5BF3151827C7257AB59B8E93DA` |
+| **`numdeck.exe`** (`NumDeck-Windows-Portable.exe`) | Standalone Portable | `E11F6677A0EBF51B66EE58E90661D8C2415C249CA0258900C4B35916FA0C038A` |
 
 ---
 
